@@ -22,14 +22,15 @@ local BASE_PATTERN_MIRROR = "^atf_obelisks_(lg_01_mirror)_(%d+)$"
 local BASE_PATTERN = "^atf_obelisks_(lg_01)_(%d+)$"
 local BASE_PATTERN_SM = "^atf_obelisks_(sm_01)_(%d+)$"
 
--- onLoadGridsquare visits every object of every streamed square, so the match
--- must reject non-obelisks with one cheap substring compare before any pattern
--- runs (same indexed-walk lesson as UnpoweredGlow v2).
+-- onLoadGridsquare visits every object of every streamed square, so a name
+-- seen for the first time is rejected with one substring compare before any
+-- pattern runs.
 local OBELISK_PREFIX = "atf_obelisks_"
 local OBELISK_PREFIX_LEN = string.len(OBELISK_PREFIX)
 
--- base sprite name -> resolved overlay sprite, or false for "no overlay".
--- Obelisk sprite names are a small fixed population, so this never grows.
+-- sprite name -> resolved overlay sprite, or false for "no overlay". Holds every
+-- streamed sprite name, so a repeat name costs one table lookup. The population
+-- is the set of distinct tile names.
 local overlayCache = {}
 
 local function overlaySpriteFor(spriteName)
@@ -40,14 +41,17 @@ local function overlaySpriteFor(spriteName)
         end
         return cached
     end
-    local kind, idx = string.match(spriteName, BASE_PATTERN_MIRROR)
-    if kind == nil then
-        kind, idx = string.match(spriteName, BASE_PATTERN)
-    end
-    if kind == nil then
-        kind, idx = string.match(spriteName, BASE_PATTERN_SM)
-    end
     local overlaySprite = nil
+    local kind, idx
+    if string.sub(spriteName, 1, OBELISK_PREFIX_LEN) == OBELISK_PREFIX then
+        kind, idx = string.match(spriteName, BASE_PATTERN_MIRROR)
+        if kind == nil then
+            kind, idx = string.match(spriteName, BASE_PATTERN)
+        end
+        if kind == nil then
+            kind, idx = string.match(spriteName, BASE_PATTERN_SM)
+        end
+    end
     if kind ~= nil then
         overlaySprite =
             IsoSpriteManager.instance:getSprite("atf_obelisks_" .. kind .. "_on_" .. idx)
@@ -65,7 +69,7 @@ local function attachOverlay(obj)
         return
     end
     local name = sprite:getName()
-    if name == nil or string.sub(name, 1, OBELISK_PREFIX_LEN) ~= OBELISK_PREFIX then
+    if name == nil then
         return
     end
     local overlaySprite = overlaySpriteFor(name)

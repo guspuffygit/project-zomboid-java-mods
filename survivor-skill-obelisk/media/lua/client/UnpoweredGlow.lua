@@ -93,7 +93,12 @@ local exactIndex = {}
 local prefixGroups = {}
 local funcConfigs = {}
 
+-- sprite name -> matched config array, or false for a miss. Streaming asks about
+-- the same few thousand tile names over and over. Dropped on every register().
+local matchCache = {}
+
 local function rebuildMatchIndex()
+    matchCache = {}
     exactIndex = {}
     prefixGroups = {}
     funcConfigs = {}
@@ -150,10 +155,7 @@ end
 -- Returns an array of every config matching `name`, or nil. Allocates only on
 -- a hit; misses (the overwhelming majority of streamed sprites) cost one hash
 -- lookup plus one prefix compare per distinct prefix.
-local function matchConfigsFor(name)
-    if name == nil then
-        return nil
-    end
+local function computeMatchConfigsFor(name)
     local matched = nil
     local exact = exactIndex[name]
     if exact ~= nil then
@@ -180,6 +182,21 @@ local function matchConfigsFor(name)
         end
     end
     return matched
+end
+
+local function matchConfigsFor(name)
+    if name == nil then
+        return nil
+    end
+    local cached = matchCache[name]
+    if cached == nil then
+        cached = computeMatchConfigsFor(name) or false
+        matchCache[name] = cached
+    end
+    if cached == false then
+        return nil
+    end
+    return cached
 end
 
 -- Single-config predicate for the rare paths (reload cleanup, register-replace
