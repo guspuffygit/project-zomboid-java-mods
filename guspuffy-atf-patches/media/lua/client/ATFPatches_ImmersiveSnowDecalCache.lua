@@ -75,15 +75,32 @@ local NEVER = 1e300
 -- Methods that leave what render draws unchanged. Every other Buffer method
 -- bumps the buffer's stamp, so a method a mod update adds counts as a change.
 local PURE = {
-    render = true, exportVP = true, count = true, fading = true, ageOf = true,
-    fadeTime = true, dropFaded = true, pruneCells = true,
+    render = true,
+    exportVP = true,
+    count = true,
+    fading = true,
+    ageOf = true,
+    fadeTime = true,
+    dropFaded = true,
+    pruneCells = true,
 }
 
-local REQUIRED = { "render", "count", "fading", "fadeTime", "fadeOut", "push", "kill", "retexture", "dropFaded" }
+local REQUIRED =
+    { "render", "count", "fading", "fadeTime", "fadeOut", "push", "kill", "retexture", "dropFaded" }
 
 local GLOBALS = {
-    "Render3DItem", "getRenderer", "instanceItem", "getmetatable", "getSpecificPlayer", "getTimestampMs", "getCell",
-    "isoToScreenX", "isoToScreenY", "getPlayerScreenLeft", "getPlayerScreenTop", "getPlayerScreenWidth",
+    "Render3DItem",
+    "getRenderer",
+    "instanceItem",
+    "getmetatable",
+    "getSpecificPlayer",
+    "getTimestampMs",
+    "getCell",
+    "isoToScreenX",
+    "isoToScreenY",
+    "getPlayerScreenLeft",
+    "getPlayerScreenTop",
+    "getPlayerScreenWidth",
     "getPlayerScreenHeight",
 }
 
@@ -115,26 +132,58 @@ local P = {
 ATFPatches_ISnowDecalCache = P
 
 local function syncOptions()
-    local options = PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.getOptions
+    local options = PZAPI
+        and PZAPI.ModOptions
+        and PZAPI.ModOptions.getOptions
         and PZAPI.ModOptions:getOptions(OPTIONS_ID)
-    if not options then return end
-    local cache, unseen, max = options:getOption("Cache"), options:getOption("HideUnseen"), options:getOption("MaxPerLayer")
-    if cache then P.enabled = cache:getValue() ~= false end
-    if unseen then P.cullUnseen = unseen:getValue() == true and "los" or false end
-    if max then P.maxPerBuffer = math.max(0, math.floor(tonumber(max:getValue()) or 0)) end
+    if not options then
+        return
+    end
+    local cache, unseen, max =
+        options:getOption("Cache"),
+        options:getOption("HideUnseen"),
+        options:getOption("MaxPerLayer")
+    if cache then
+        P.enabled = cache:getValue() ~= false
+    end
+    if unseen then
+        P.cullUnseen = unseen:getValue() == true and "los" or false
+    end
+    if max then
+        P.maxPerBuffer = math.max(0, math.floor(tonumber(max:getValue()) or 0))
+    end
 end
 
 local function initOptions()
-    if not (PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.create and PZAPI.ModOptions.getOptions) then return end
+    if
+        not (PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.create and PZAPI.ModOptions.getOptions)
+    then
+        return
+    end
     local options = PZAPI.ModOptions:getOptions(OPTIONS_ID)
     if not options then
         options = PZAPI.ModOptions:create(OPTIONS_ID, "ATF Patches - Immersive Snow decals")
-        options:addTickBox("Cache", "Reuse the decal draw list between frames", true,
-            "Draws the same footprints and tracks with less work per frame. Turn off to let Immersive Snow draw them itself.")
-        options:addTickBox("HideUnseen", "Hide decals out of line of sight", false,
-            "Skips footprints and tracks on squares your character has no line of sight to. Fewer decals to draw, and a visible change.")
-        options:addSlider("MaxPerLayer", "Most decals per layer (0 = no limit)", 0, 2000, 50, 0,
-            "Draws only the nearest footprints or tracks of each layer. A visible change when the limit is below what is on screen.")
+        options:addTickBox(
+            "Cache",
+            "Reuse the decal draw list between frames",
+            true,
+            "Draws the same footprints and tracks with less work per frame. Turn off to let Immersive Snow draw them itself."
+        )
+        options:addTickBox(
+            "HideUnseen",
+            "Hide decals out of line of sight",
+            false,
+            "Skips footprints and tracks on squares your character has no line of sight to. Fewer decals to draw, and a visible change."
+        )
+        options:addSlider(
+            "MaxPerLayer",
+            "Most decals per layer (0 = no limit)",
+            0,
+            2000,
+            50,
+            0,
+            "Draws only the nearest footprints or tracks of each layer. A visible change when the limit is below what is on screen."
+        )
     end
     options.apply = syncOptions
 end
@@ -145,32 +194,53 @@ local function modVersion()
 end
 
 local function applyPatch()
-    if P.applied then return true end
+    if P.applied then
+        return true
+    end
     if type(ISnow) ~= "table" or type(ISnow.Decals) ~= "table" then
         return false, "Immersive Snow not loaded"
     end
     local Decals = ISnow.Decals
     for i = 1, #GLOBALS do
-        if type(_G[GLOBALS[i]]) ~= "function" then return false, GLOBALS[i] .. " missing" end
+        if type(_G[GLOBALS[i]]) ~= "function" then
+            return false, GLOBALS[i] .. " missing"
+        end
     end
-    if type(Decals.newBuffer) ~= "function" or type(Decals.resetBlend) ~= "function"
-        or type(Decals.viewBounds) ~= "function" or type(Decals.carrier) ~= "function" then
+    if
+        type(Decals.newBuffer) ~= "function"
+        or type(Decals.resetBlend) ~= "function"
+        or type(Decals.viewBounds) ~= "function"
+        or type(Decals.carrier) ~= "function"
+    then
         return false, "ISnow.Decals changed shape"
     end
-    local probe = Decals.newBuffer(function() return 1 end)
+    local probe = Decals.newBuffer(function()
+        return 1
+    end)
     local Buffer = getmetatable(probe)
-    if type(Buffer) ~= "table" or Buffer.__index ~= Buffer or probe.lit ~= false or probe.multiply ~= false
-        or probe.drawn ~= 0 or type(probe.head) ~= "number" or type(probe.tail) ~= "number"
-        or type(probe.fadeNext) ~= "number" then
+    if
+        type(Buffer) ~= "table"
+        or Buffer.__index ~= Buffer
+        or probe.lit ~= false
+        or probe.multiply ~= false
+        or probe.drawn ~= 0
+        or type(probe.head) ~= "number"
+        or type(probe.tail) ~= "number"
+        or type(probe.fadeNext) ~= "number"
+    then
         return false, "decal buffer changed shape"
     end
     for i = 1, #REQUIRED do
-        if type(Buffer[REQUIRED[i]]) ~= "function" then return false, "Buffer." .. REQUIRED[i] .. " missing" end
+        if type(Buffer[REQUIRED[i]]) ~= "function" then
+            return false, "Buffer." .. REQUIRED[i] .. " missing"
+        end
     end
 
     local originals = {}
     for name, fn in pairs(Buffer) do
-        if type(fn) == "function" then originals[name] = fn end
+        if type(fn) == "function" then
+            originals[name] = fn
+        end
     end
     local origRender = originals.render
     local origFadeOut = originals.fadeOut
@@ -186,10 +256,16 @@ local function applyPatch()
 
     local function carrierFor(tex)
         local item = carriers[tex]
-        if item then return item end
-        if carrierCount >= MAX_CARRIERS then return nil end
+        if item then
+            return item
+        end
+        if carrierCount >= MAX_CARRIERS then
+            return nil
+        end
         item = instanceItem(CARRIER_ITEM)
-        if not item then return nil end
+        if not item then
+            return nil
+        end
         item:setWorldTexture(tex)
         carriers[tex] = item
         carrierCount = carrierCount + 1
@@ -207,7 +283,9 @@ local function applyPatch()
 
     local function recordR3D(item, sq, x, y, z, rot)
         local c = rec
-        if not c then return realR3D(item, sq, x, y, z, rot) end
+        if not c then
+            return realR3D(item, sq, x, y, z, rot)
+        end
         if item ~= c.item or rot ~= -1 or c.post then
             c.bad = true
             return
@@ -218,27 +296,31 @@ local function applyPatch()
         c.texs[n] = item:getWorldTexture()
     end
 
-    local rendererProxy = setmetatable({}, { __index = function(_, name)
-        return function(_, ...)
-            local c = rec
-            if c and name == "glBlendFuncSeparate" then
-                local a, b, d, e, extra = ...
-                if extra ~= nil or type(e) ~= "number" then
-                    c.bad = true
-                elseif c.n == 0 and not c.pre then
-                    c.pre = { a, b, d, e }
-                elseif c.n > 0 and not c.post then
-                    c.post = { a, b, d, e }
-                else
+    local rendererProxy = setmetatable({}, {
+        __index = function(_, name)
+            return function(_, ...)
+                local c = rec
+                if c and name == "glBlendFuncSeparate" then
+                    local a, b, d, e, extra = ...
+                    if extra ~= nil or type(e) ~= "number" then
+                        c.bad = true
+                    elseif c.n == 0 and not c.pre then
+                        c.pre = { a, b, d, e }
+                    elseif c.n > 0 and not c.post then
+                        c.post = { a, b, d, e }
+                    else
+                        c.bad = true
+                    end
+                    return
+                end
+                if c then
                     c.bad = true
                 end
-                return
+                local r = realGetRenderer()
+                return r[name](r, ...)
             end
-            if c then c.bad = true end
-            local r = realGetRenderer()
-            return r[name](r, ...)
-        end
-    end })
+        end,
+    })
 
     local function recordGetRenderer()
         return rendererProxy
@@ -248,25 +330,33 @@ local function applyPatch()
 
     local function paddedLeft(playerIndex)
         local v = realLeft(playerIndex)
-        if playerIndex == padPlayer then return v - padX end
+        if playerIndex == padPlayer then
+            return v - padX
+        end
         return v
     end
 
     local function paddedTop(playerIndex)
         local v = realTop(playerIndex)
-        if playerIndex == padPlayer then return v - padY end
+        if playerIndex == padPlayer then
+            return v - padY
+        end
         return v
     end
 
     local function paddedWidth(playerIndex)
         local v = realWidth(playerIndex)
-        if playerIndex == padPlayer then return v + 2 * padX end
+        if playerIndex == padPlayer then
+            return v + 2 * padX
+        end
         return v
     end
 
     local function paddedHeight(playerIndex)
         local v = realHeight(playerIndex)
-        if playerIndex == padPlayer then return v + 2 * padY end
+        if playerIndex == padPlayer then
+            return v + 2 * padY
+        end
         return v
     end
 
@@ -278,10 +368,18 @@ local function applyPatch()
 
     local function unpadScreen()
         padPlayer = nil
-        if getPlayerScreenLeft == paddedLeft then getPlayerScreenLeft = realLeft end
-        if getPlayerScreenTop == paddedTop then getPlayerScreenTop = realTop end
-        if getPlayerScreenWidth == paddedWidth then getPlayerScreenWidth = realWidth end
-        if getPlayerScreenHeight == paddedHeight then getPlayerScreenHeight = realHeight end
+        if getPlayerScreenLeft == paddedLeft then
+            getPlayerScreenLeft = realLeft
+        end
+        if getPlayerScreenTop == paddedTop then
+            getPlayerScreenTop = realTop
+        end
+        if getPlayerScreenWidth == paddedWidth then
+            getPlayerScreenWidth = realWidth
+        end
+        if getPlayerScreenHeight == paddedHeight then
+            getPlayerScreenHeight = realHeight
+        end
     end
 
     -- Whether the mod's screen bounds widen by exactly the pad when the screen
@@ -289,16 +387,27 @@ local function applyPatch()
     local padWorks = nil
 
     local function padUsable(view)
-        if padWorks ~= nil then return padWorks end
+        if padWorks ~= nil then
+            return padWorks
+        end
         local pad = 2
         local a0, a1, b0, b1 = Decals.viewBounds(view.playerIndex, view.px, view.py, view.pz)
         padScreen(view, pad)
-        local ok, c0, c1, d0, d1 = pcall(Decals.viewBounds, view.playerIndex, view.px, view.py, view.pz)
+        local ok, c0, c1, d0, d1 =
+            pcall(Decals.viewBounds, view.playerIndex, view.px, view.py, view.pz)
         unpadScreen()
-        padWorks = ok and a0 ~= nil and c0 ~= nil
-            and math.abs(a0 - c0 - pad) < EPS and math.abs(c1 - a1 - pad) < EPS
-            and math.abs(b0 - d0 - pad) < EPS and math.abs(d1 - b1 - pad) < EPS
-        if not padWorks then log("the mod's screen bounds do not follow the screen size, recording only while the view rests") end
+        padWorks = ok
+            and a0 ~= nil
+            and c0 ~= nil
+            and math.abs(a0 - c0 - pad) < EPS
+            and math.abs(c1 - a1 - pad) < EPS
+            and math.abs(b0 - d0 - pad) < EPS
+            and math.abs(d1 - b1 - pad) < EPS
+        if not padWorks then
+            log(
+                "the mod's screen bounds do not follow the screen size, recording only while the view rests"
+            )
+        end
         return padWorks
     end
 
@@ -309,7 +418,9 @@ local function applyPatch()
     local function frameView(playerIndex)
         local now = getTimestampMs()
         local view = views[playerIndex]
-        if view and view.now == now then return view.ok and view or nil end
+        if view and view.now == now then
+            return view.ok and view or nil
+        end
         if not view then
             view = { playerIndex = playerIndex, restSince = now }
             views[playerIndex] = view
@@ -317,20 +428,34 @@ local function applyPatch()
         view.now = now
         view.ok = false
         local player = getSpecificPlayer(playerIndex)
-        if not player then return nil end
+        if not player then
+            return nil
+        end
         local sq = player:getCurrentSquare()
-        if not sq then return nil end
+        if not sq then
+            return nil
+        end
         local px, py, pz = player:getX(), player:getY(), math.floor(player:getZ())
-        local sx0, sy0 = isoToScreenX(playerIndex, px, py, pz), isoToScreenY(playerIndex, px, py, pz)
+        local sx0, sy0 =
+            isoToScreenX(playerIndex, px, py, pz), isoToScreenY(playerIndex, px, py, pz)
         local kx = isoToScreenX(playerIndex, px + 1, py, pz) - sx0
         local ky = isoToScreenY(playerIndex, px + 1, py, pz) - sy0
-        if not (kx > 0 and ky > 0) then return nil end
+        if not (kx > 0 and ky > 0) then
+            return nil
+        end
         local left, top = realLeft(playerIndex), realTop(playerIndex)
         local u, v = px - py, px + py
         local u0, u1 = u + (left - sx0) / kx, u + (left + realWidth(playerIndex) - sx0) / kx
         local v0, v1 = v + (top - sy0) / ky, v + (top + realHeight(playerIndex) - sy0) / ky
-        if u0 ~= view.u0 or u1 ~= view.u1 or v0 ~= view.v0 or v1 ~= view.v1 or px ~= view.px or py ~= view.py
-            or pz ~= view.pz then
+        if
+            u0 ~= view.u0
+            or u1 ~= view.u1
+            or v0 ~= view.v0
+            or v1 ~= view.v1
+            or px ~= view.px
+            or py ~= view.py
+            or pz ~= view.pz
+        then
             view.restSince = now
         end
         view.player, view.sq = player, sq
@@ -344,17 +469,32 @@ local function applyPatch()
 
     -- 2: the view the recording was made for. 1: a view the recording covers. 0: neither.
     local function fits(st, view)
-        if view.u0 == st.u0 and view.u1 == st.u1 and view.v0 == st.v0 and view.v1 == st.v1
-            and view.px == st.px and view.py == st.py then
+        if
+            view.u0 == st.u0
+            and view.u1 == st.u1
+            and view.v0 == st.v0
+            and view.v1 == st.v1
+            and view.px == st.px
+            and view.py == st.py
+        then
             return 2
         end
         local pad = st.pad
-        if pad > 0 then pad = pad - EPS end
-        if view.u0 < st.u0 - pad or view.u1 > st.u1 + pad or view.v0 < st.v0 - pad or view.v1 > st.v1 + pad then
+        if pad > 0 then
+            pad = pad - EPS
+        end
+        if
+            view.u0 < st.u0 - pad
+            or view.u1 > st.u1 + pad
+            or view.v0 < st.v0 - pad
+            or view.v1 > st.v1 + pad
+        then
             return 0
         end
         local dx, dy = view.px - st.px, view.py - st.py
-        if dx * dx + dy * dy > st.move2 then return 0 end
+        if dx * dx + dy * dy > st.move2 then
+            return 0
+        end
         return 1
     end
 
@@ -367,7 +507,9 @@ local function applyPatch()
         local function corner(u, v)
             local dx, dy = (u + v) / 2 - px, (v - u) / 2 - py
             local d2 = dx * dx + dy * dy
-            if d2 > far2 then far2 = d2 end
+            if d2 > far2 then
+                far2 = d2
+            end
         end
         corner(u0, v0)
         corner(u0, v1)
@@ -379,7 +521,9 @@ local function applyPatch()
 
     -- A recording that died young doubles the settle time its buffer needs before the next one.
     local function retire(st)
-        if not st.rawN then return end
+        if not st.rawN then
+            return
+        end
         if st.run < GOOD_RUN then
             st.need = math.min(MAX_BACKOFF, st.need * 2)
         else
@@ -399,21 +543,33 @@ local function applyPatch()
         rec = c
         Render3DItem = recordR3D
         getRenderer = recordGetRenderer
-        if pad > 0 then padScreen(view, pad) end
+        if pad > 0 then
+            padScreen(view, pad)
+        end
         local ok, err = pcall(origRender, self, view.playerIndex, radius)
         unpadScreen()
-        if Render3DItem == recordR3D then Render3DItem = realR3D end
-        if getRenderer == recordGetRenderer then getRenderer = realGetRenderer end
+        if Render3DItem == recordR3D then
+            Render3DItem = realR3D
+        end
+        if getRenderer == recordGetRenderer then
+            getRenderer = realGetRenderer
+        end
         rec = nil
         P.captured = P.captured + 1
-        if not ok then error(err, 0) end
+        if not ok then
+            error(err, 0)
+        end
         local n = c.n
-        if c.bad or n ~= self.drawn or (c.pre == nil) ~= (c.post == nil) or (n == 0 and c.pre) then return nil end
+        if c.bad or n ~= self.drawn or (c.pre == nil) ~= (c.post == nil) or (n == 0 and c.pre) then
+            return nil
+        end
         local items, texs = {}, c.texs
         for i = 1, n do
             local tex = texs[i]
             local item = tex and carrierFor(tex)
-            if not item then return nil end
+            if not item then
+                return nil
+            end
             items[i] = item
         end
         c.items = items
@@ -422,11 +578,15 @@ local function applyPatch()
 
     local function sameList(st, c)
         local n = c.n
-        if n ~= st.rawN then return false end
+        if n ~= st.rawN then
+            return false
+        end
         local xs, ys, zs, items = st.rawXs, st.rawYs, st.rawZs, st.rawItems
         local cx, cy, cz, ci = c.xs, c.ys, c.zs, c.items
         for i = 1, n do
-            if xs[i] ~= cx[i] or ys[i] ~= cy[i] or zs[i] ~= cz[i] or items[i] ~= ci[i] then return false end
+            if xs[i] ~= cx[i] or ys[i] ~= cy[i] or zs[i] ~= cz[i] or items[i] ~= ci[i] then
+                return false
+            end
         end
         return true
     end
@@ -465,7 +625,9 @@ local function applyPatch()
                     seen[k] = s
                 end
                 keep[i] = s
-                if not s then kept = kept - 1 end
+                if not s then
+                    kept = kept - 1
+                end
             end
             st.refineAt = view.now + UNSEEN_MS
         end
@@ -484,7 +646,9 @@ local function applyPatch()
             table.sort(sorted)
             local limit = sorted[cap]
             for i = 1, n do
-                if keep[i] ~= false and d2[i] > limit then keep[i] = false end
+                if keep[i] ~= false and d2[i] > limit then
+                    keep[i] = false
+                end
             end
         end
         local items, xs, ys, zs, m = {}, {}, {}, {}, 0
@@ -504,27 +668,35 @@ local function applyPatch()
     end
 
     local function replay(self, st, view, blendReset)
-        if view.now >= st.refineAt or st.mode ~= P.cullUnseen or st.cap ~= P.maxPerBuffer then refine(st, view) end
+        if view.now >= st.refineAt or st.mode ~= P.cullUnseen or st.cap ~= P.maxPerBuffer then
+            refine(st, view)
+        end
         local n = st.n
         self.drawn = st.rawN
         st.run = st.run + 1
         P.replayed = P.replayed + 1
         P.considered = P.considered + st.rawN
-        if n == 0 then return end
+        if n == 0 then
+            return
+        end
         local pre = st.pre
         if not blendReset and not resetBlend(view.player) and pre then
             self.drawn = 0
             return
         end
         local renderer = pre and realGetRenderer()
-        if pre then renderer:glBlendFuncSeparate(pre[1], pre[2], pre[3], pre[4]) end
+        if pre then
+            renderer:glBlendFuncSeparate(pre[1], pre[2], pre[3], pre[4])
+        end
         local ok, err = pcall(drawList, realR3D, view.sq, n, st.items, st.xs, st.ys, st.zs)
         if pre then
             local post = st.post
             renderer:glBlendFuncSeparate(post[1], post[2], post[3], post[4])
         end
         P.decals = P.decals + n
-        if not ok then disable("replay failed (" .. tostring(err) .. ")") end
+        if not ok then
+            disable("replay failed (" .. tostring(err) .. ")")
+        end
     end
 
     local function render(self, playerIndex, radius)
@@ -532,7 +704,9 @@ local function applyPatch()
             return origRender(self, playerIndex, radius)
         end
         local view = frameView(playerIndex)
-        if not view then return origRender(self, playerIndex, radius) end
+        if not view then
+            return origRender(self, playerIndex, radius)
+        end
         local st = self.atfCache
         if not st or st.gen ~= gen then
             st = { gen = gen, need = 1, stable = 0, run = 0 }
@@ -548,7 +722,13 @@ local function applyPatch()
         end
 
         local audit = false
-        if st.rawN and st.stamp == stamp and st.pz == view.pz and st.radius == radius and st.playerIndex == playerIndex then
+        if
+            st.rawN
+            and st.stamp == stamp
+            and st.pz == view.pz
+            and st.radius == radius
+            and st.playerIndex == playerIndex
+        then
             local fit = fits(st, view)
             local loose = st.pad > 0 or fit == 1
             if fit == 2 and not loose and now >= st.auditAt then
@@ -558,16 +738,26 @@ local function applyPatch()
             end
         end
 
-        if st.seen == stamp then st.stable = st.stable + 1 else st.stable = 0 end
+        if st.seen == stamp then
+            st.stable = st.stable + 1
+        else
+            st.stable = 0
+        end
         st.seen = stamp
-        if st.stable < st.need then return passThrough(self, st, playerIndex, radius) end
+        if st.stable < st.need then
+            return passThrough(self, st, playerIndex, radius)
+        end
 
         local pad = 0
-        if not view.still and P.movePad > 0 and padUsable(view) then pad = P.movePad end
+        if not view.still and P.movePad > 0 and padUsable(view) then
+            pad = P.movePad
+        end
         local c = capture(self, view, radius, pad)
         st.stable = 0
         -- With its blank texture missing the mod draws no multiply decal, which is not worth keeping.
-        if c and c.n == 0 and self.multiply and not resetBlend(view.player) then c = nil end
+        if c and c.n == 0 and self.multiply and not resetBlend(view.player) then
+            c = nil
+        end
         if not c then
             P.rejected = P.rejected + 1
             retire(st)
@@ -579,7 +769,13 @@ local function applyPatch()
             P.audits = P.audits + 1
             if stampAfter == stamp and not sameList(st, c) then
                 P.auditFails = P.auditFails + 1
-                log("a recorded draw list went stale (" .. st.rawN .. " decals recorded, " .. c.n .. " now)")
+                log(
+                    "a recorded draw list went stale ("
+                        .. st.rawN
+                        .. " decals recorded, "
+                        .. c.n
+                        .. " now)"
+                )
                 if P.auditFails >= MAX_AUDIT_FAILS then
                     st.rawN = nil
                     disable("draw lists keep going stale")
@@ -594,7 +790,8 @@ local function applyPatch()
         st.pre, st.post = c.pre, c.post
         -- the stamp after the mod's render, which retextures and kills entries itself
         st.stamp = stampAfter
-        st.px, st.py, st.pz, st.radius, st.playerIndex = view.px, view.py, view.pz, radius, playerIndex
+        st.px, st.py, st.pz, st.radius, st.playerIndex =
+            view.px, view.py, view.pz, radius, playerIndex
         st.u0, st.u1, st.v0, st.v1 = view.u0, view.u1, view.v0, view.v1
         st.pad = pad
         local room = moveRoom(view, radius, pad)
@@ -610,7 +807,9 @@ local function applyPatch()
                 Buffer[name] = function(self, e, now)
                     self.atfStamp = (self.atfStamp or 0) + 1
                     local untilMs = (now or getTimestampMs()) + self:fadeTime(e) + 250
-                    if not self.atfFadeHot or untilMs > self.atfFadeHot then self.atfFadeHot = untilMs end
+                    if not self.atfFadeHot or untilMs > self.atfFadeHot then
+                        self.atfFadeHot = untilMs
+                    end
                     return origFadeOut(self, e, now)
                 end
             else
@@ -627,12 +826,20 @@ local function applyPatch()
     P.originals = originals
     P.applied = true
     P.restore = function()
-        if not P.applied then return end
-        for name, fn in pairs(originals) do Buffer[name] = fn end
+        if not P.applied then
+            return
+        end
+        for name, fn in pairs(originals) do
+            Buffer[name] = fn
+        end
         rec = nil
         unpadScreen()
-        if Render3DItem == recordR3D then Render3DItem = realR3D end
-        if getRenderer == recordGetRenderer then getRenderer = realGetRenderer end
+        if Render3DItem == recordR3D then
+            Render3DItem = realR3D
+        end
+        if getRenderer == recordGetRenderer then
+            getRenderer = realGetRenderer
+        end
         P.applied = false
     end
     P.status = function()
@@ -640,19 +847,48 @@ local function applyPatch()
         for i = 1, #P.buffers do
             local b = P.buffers[i]
             local st = b.atfCache
-            parts[#parts + 1] = string.format("[%d %s%s entries=%d recorded=%s drawn=%s pad=%s need=%d]", i,
-                b.multiply and "multiply" or "alpha", b.lit and " lit" or "", b:count(), tostring(st.rawN),
-                tostring(st.rawN and st.n), tostring(st.pad), st.need)
+            parts[#parts + 1] = string.format(
+                "[%d %s%s entries=%d recorded=%s drawn=%s pad=%s need=%d]",
+                i,
+                b.multiply and "multiply" or "alpha",
+                b.lit and " lit" or "",
+                b:count(),
+                tostring(st.rawN),
+                tostring(st.rawN and st.n),
+                tostring(st.pad),
+                st.need
+            )
         end
         return string.format(
             "applied=%s enabled=%s off=%s unseen=%s max=%d pad=%s replays=%d considered=%d drawn=%d captured=%d rejected=%d passed=%d audits=%d auditFails=%d carriers=%d %s",
-            tostring(P.applied), tostring(P.enabled), tostring(P.disabledWhy), tostring(P.cullUnseen), P.maxPerBuffer,
-            tostring(P.movePad), P.replayed, P.considered, P.decals, P.captured, P.rejected, P.passed, P.audits,
-            P.auditFails, carrierCount, table.concat(parts, " "))
+            tostring(P.applied),
+            tostring(P.enabled),
+            tostring(P.disabledWhy),
+            tostring(P.cullUnseen),
+            P.maxPerBuffer,
+            tostring(P.movePad),
+            P.replayed,
+            P.considered,
+            P.decals,
+            P.captured,
+            P.rejected,
+            P.passed,
+            P.audits,
+            P.auditFails,
+            carrierCount,
+            table.concat(parts, " ")
+        )
     end
     local version = modVersion()
-    log("applied to Immersive Snow " .. tostring(version)
-        .. (version ~= VALIDATED_VERSION and " (written against " .. VALIDATED_VERSION .. ")" or ""))
+    log(
+        "applied to Immersive Snow "
+            .. tostring(version)
+            .. (
+                version ~= VALIDATED_VERSION
+                    and " (written against " .. VALIDATED_VERSION .. ")"
+                or ""
+            )
+    )
     return true
 end
 
@@ -660,7 +896,9 @@ pcall(initOptions)
 
 local function onFirstTick()
     Events.OnTick.Remove(onFirstTick)
-    if PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.load then pcall(PZAPI.ModOptions.load, PZAPI.ModOptions) end
+    if PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.load then
+        pcall(PZAPI.ModOptions.load, PZAPI.ModOptions)
+    end
     pcall(syncOptions)
     local ok, done, why = pcall(applyPatch)
     if not ok then

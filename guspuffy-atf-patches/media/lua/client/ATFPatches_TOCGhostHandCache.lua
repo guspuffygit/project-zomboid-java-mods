@@ -213,7 +213,11 @@ local function applyPatch()
     log(
         "applied to TheOnlyCurePlus "
             .. tostring(version)
-            .. (version ~= VALIDATED_VERSION and " (written against " .. VALIDATED_VERSION .. ")" or "")
+            .. (
+                version ~= VALIDATED_VERSION
+                    and " (written against " .. VALIDATED_VERSION .. ")"
+                or ""
+            )
     )
 end
 
