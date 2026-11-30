@@ -2,6 +2,7 @@ package com.sentientsimulations.projectzomboid.guspuffyatfpatches;
 
 import static io.pzstorm.storm.logging.StormLogger.LOGGER;
 
+import com.sentientsimulations.projectzomboid.guspuffyatfpatches.patch.DrugStateUploadGuardPatch;
 import com.sentientsimulations.projectzomboid.guspuffyatfpatches.patch.FBORenderCutawaysRecreateLevelGuardPatch;
 import com.sentientsimulations.projectzomboid.guspuffyatfpatches.patch.IsoChunkBackupBlamPatch;
 import com.sentientsimulations.projectzomboid.guspuffyatfpatches.patch.IsoChunkSetMinMaxLevelGuardPatch;
@@ -42,6 +43,7 @@ public class GuspuffyAtfPatchesMod implements ZomboidMod {
             transformers.add(new FBORenderCutawaysRecreateLevelGuardPatch());
         } else {
             transformers.add(new RemoveAnimalsCommandBlockPatch());
+            transformers.add(new DrugStateUploadGuardPatch());
         }
         return transformers;
     }

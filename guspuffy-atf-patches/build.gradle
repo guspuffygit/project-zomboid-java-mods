@@ -67,6 +67,7 @@ A collection of performance and compatibility patches specific to the After the 
 [*][b]Tickets to Discord[/b] (client): the user panel's "Add Ticket" button no longer opens a ticket. It shows a notice pointing to the After the Fall Discord and opens the invite in the Steam overlay (or desktop browser); no ticket request is sent to the server.
 [*][b]Remove all animals disabled[/b] (server+client): vanilla's /remove animals command deletes every animal on the server, not just the ones near the admin, and the debug menu's Animals > Remove All sends it with one click. The server refuses the command and the menu option is hidden. /remove zombies, corpses, and vehicles still work.
 [*][b]Teleport all players disabled[/b] (client): hides the debug menu's Players > Teleport Players, which pulls every online player on the server to the admin in one click. Single-player teleport is unchanged.
+[*][b]Drugs of '93 modData traffic[/b] (server+client): every multiplayer client ran the mod's overdose, addiction and drug state timers itself and uploaded its whole modData about 15 times a minute, which overwrote changes other mods had just made on the server. The server also pushed the whole table back every game minute. The client timers are off, the server sends only the drug values that changed, and a client upload can no longer replace the server's drug state. Taking a dose still syncs at once.
 [/list]
 
 [hr][/hr]
@@ -74,7 +75,7 @@ A collection of performance and compatibility patches specific to the After the 
 [b][url=https://discord.gg/after-the-fall]After The Fall[/url][/b]: the #1 multiplayer server in the world
 
 Tested and compatible with 42.21.0'''
-	modVersion = '1.9.0'
+	modVersion = '1.10.0'
 	pack = 'atf_generators'
 	tiledef = 'atf_generators 8104'
 }
