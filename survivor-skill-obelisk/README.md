@@ -32,6 +32,12 @@ Requires: [Storm](https://steamcommunity.com/sharedfiles/filedetails/?id=3670772
     `SurvivorSkillObeliskInventionSync.lua` pushes it within a game minute of any change. Recovery
     merges without ever taking progress away and is not scaled by Skill Recovery (%).
 
+For two minutes after a recovery, `RecoveryGuard` watches the recovered Lifestyles songs,
+ambitions, hidden skills and inventions. A client modData upload sent before the recovery arrived
+replaces the server's table and erases them. The guard restores whatever goes missing without
+lowering newer progress, and resends it to the client (at most five times, five seconds apart).
+After the window the client is authoritative again, so Lifestyles can reset its own data.
+
 ### Obelisk Blessing
 
 An admin can configure an obelisk as **Obelisk Blessing** instead of a skill. Right-clicking it

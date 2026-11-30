@@ -55,6 +55,7 @@ public final class SyncHiddenSkillsHandler {
             return;
         }
         int mirrored = mirrorHiddenSkills(skills, modData, LuaManager.platform::newTable);
+        RecoveryGuard.check(player);
         LOGGER.debug(
                 "[SurvivorSkillObelisk] syncHiddenSkills: mirrored {} skills for {}",
                 mirrored,

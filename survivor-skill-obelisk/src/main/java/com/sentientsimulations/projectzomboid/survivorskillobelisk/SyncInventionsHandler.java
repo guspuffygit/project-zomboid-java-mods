@@ -57,6 +57,7 @@ public final class SyncInventionsHandler {
                     player.getUsername());
             return;
         }
+        RecoveryGuard.check(player);
         LOGGER.debug(
                 "[SurvivorSkillObelisk] syncInventions: mirrored {} inventions for {}",
                 mirrored,

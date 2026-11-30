@@ -48,8 +48,8 @@ import zombie.radio.media.RecordedMedia;
  */
 public final class RecoverSkillsHandler {
 
-    private static final String MODULE = "SurvivorSkillObelisk";
-    private static final String REPLY_COMMAND = "recoveredData";
+    static final String MODULE = "SurvivorSkillObelisk";
+    static final String REPLY_COMMAND = "recoveredData";
     private static final String NONE_TYPE = "None";
 
     private record PendingRequest(
@@ -125,6 +125,7 @@ public final class RecoverSkillsHandler {
      */
     static void notifyDeath(long steamId, String username) {
         DEATH_EPOCHS.merge(inFlightKey(steamId, username), 1L, Long::sum);
+        RecoveryGuard.forget(steamId, username);
     }
 
     private static String inFlightKey(long steamId, String username) {
@@ -183,6 +184,7 @@ public final class RecoverSkillsHandler {
         while ((done = COMPLETED.poll()) != null) {
             applyAndReply(done);
         }
+        RecoveryGuard.tick();
     }
 
     private static void workerLoop() {
@@ -328,6 +330,31 @@ public final class RecoverSkillsHandler {
         return (stored == null || stored.isBlank()) ? NONE_TYPE : stored;
     }
 
+    private static void guardRecoveredProgress(CompletedRequest done) {
+        try {
+            KahluaTable modData = done.player().getModData();
+            if (modData == null) {
+                return;
+            }
+            QueryResult result = done.result();
+            RecoveryGuard.watch(
+                    done.steamId(),
+                    done.username(),
+                    RecoveredProgress.capture(
+                            modData,
+                            result.learnedSongs(),
+                            result.ambitions(),
+                            result.hiddenSkills(),
+                            result.inventionsJson(),
+                            LuaManager.platform::newTable));
+        } catch (Throwable t) {
+            LOGGER.warn(
+                    "[SurvivorSkillObelisk] recoverSkills: could not guard the recovery of {}",
+                    done.username(),
+                    t);
+        }
+    }
+
     private static void applyAndReply(CompletedRequest done) {
         String key = inFlightKey(done.steamId(), done.username());
         try {
@@ -344,6 +371,7 @@ public final class RecoverSkillsHandler {
             Map<String, Float> newGrants =
                     applySkillsAuthoritatively(done.player(), done.result(), done.deathId());
             applyRemainingAuthoritatively(done.player(), done.result());
+            guardRecoveredProgress(done);
             KahluaTable reply = buildReply(done.result());
             // If the player disconnected while the query was in-flight, sendServerCommand is a
             // no-op (it gates on PlayerToAddressMap).
@@ -766,6 +794,7 @@ public final class RecoverSkillsHandler {
                 } else {
                     existingRow = LuaManager.platform.newTable();
                 }
+                String before = describeAmbition(existingRow);
                 existingRow.rawset("name", row.name());
                 if (row.category() != null) {
                     existingRow.rawset("cat", row.category());
@@ -806,6 +835,17 @@ public final class RecoverSkillsHandler {
                 }
                 ambitionsTable.rawset(row.name(), existingRow);
                 mutated = true;
+                String after = describeAmbition(existingRow);
+                if (!after.equals(before)) {
+                    LOGGER.info(
+                            "[SurvivorSkillObelisk] recoverSkills: ambition {} {} {} -> {}"
+                                    + " (percent={}%)",
+                            row.name(),
+                            player.getUsername(),
+                            before,
+                            after,
+                            Math.round(percent * 100));
+                }
             } catch (Throwable t) {
                 LOGGER.warn(
                         "[SurvivorSkillObelisk] recoverSkills: ambition {} failed for {}: {}",
@@ -964,6 +1004,22 @@ public final class RecoverSkillsHandler {
             return new HiddenSkillRestore(currentLevel, scaledXp);
         }
         return null;
+    }
+
+    private static String describeAmbition(KahluaTable ambition) {
+        StringBuilder out = new StringBuilder("[");
+        for (int goal = 1; goal <= 6; goal++) {
+            Object progress = ambition.rawget("goal" + goal + "progress");
+            if (progress != null) {
+                out.append("goal").append(goal).append('=').append(progress).append(' ');
+            }
+        }
+        return out.append("completed=")
+                .append(truthyBool(ambition.rawget("completed")))
+                .append(" active=")
+                .append(truthyBool(ambition.rawget("isActive")))
+                .append(']')
+                .toString();
     }
 
     private static boolean truthyBool(Object o) {

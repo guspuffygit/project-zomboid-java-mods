@@ -54,7 +54,7 @@ public final class SyncAmbitionsHandler {
      * it survives that check after a rejoin. Sidecar fields (ogKills and friends) are deliberately
      * absent — see the class javadoc.
      */
-    private static final List<String> ALLOWED_FIELDS = buildAllowedFields();
+    static final List<String> ALLOWED_FIELDS = buildAllowedFields();
 
     private static List<String> buildAllowedFields() {
         List<String> fields = new ArrayList<>();
@@ -94,6 +94,7 @@ public final class SyncAmbitionsHandler {
             return;
         }
         int merged = mergeAmbitions(ambitions, modData, LuaManager.platform::newTable);
+        RecoveryGuard.check(player);
         LOGGER.debug(
                 "[SurvivorSkillObelisk] syncAmbitions: merged {} ambitions for {}",
                 merged,

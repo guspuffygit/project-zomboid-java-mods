@@ -929,7 +929,22 @@ local function getAmbitionDefault(name)
     return ambitionDefaultsByName[name]
 end
 
-local function applyAmbitions(player, ambitions)
+local function pickProgress(current, recovered, keepHigher)
+    if not keepHigher then
+        return recovered
+    end
+    if type(recovered) == "number" and type(current) == "number" then
+        return math.max(current, recovered)
+    end
+    if type(recovered) == "boolean" then
+        return recovered or current == true
+    end
+    return recovered
+end
+
+-- A reapply carries values the server has already scaled, and it must not lower
+-- anything earned since the recovery.
+local function applyAmbitions(player, ambitions, reapply)
     local modData = player:getModData()
     if modData == nil then
         return
@@ -937,9 +952,12 @@ local function applyAmbitions(player, ambitions)
     if modData.Ambitions == nil then
         modData.Ambitions = {}
     end
-    local percent = getRecoveryPercent()
+    local percent = reapply and 1.0 or getRecoveryPercent()
     iterateLuaArray(ambitions, function(entry)
         if entry.name == nil then
+            return
+        end
+        if reapply and modData.Ambitions[entry.name] == false then
             return
         end
         local existing = modData.Ambitions[entry.name] or {}
@@ -964,10 +982,9 @@ local function applyAmbitions(player, ambitions)
                 -- flag, boolean). Only scale numbers; flags pass through verbatim.
                 local value = entry[progressKey]
                 if type(value) == "number" then
-                    existing[progressKey] = value * percent
-                else
-                    existing[progressKey] = value
+                    value = value * percent
                 end
+                existing[progressKey] = pickProgress(existing[progressKey], value, reapply)
             end
         end
         -- Lifestyles' once-per-session consistency check (AmbtMng customAmbtLoop)
@@ -1102,20 +1119,45 @@ local function applyInventions(player, inventions)
     end
 end
 
+local function applyStep(name, apply, player, data, reapply)
+    local ok, err = pcall(apply, player, data, reapply)
+    if not ok then
+        print("[SurvivorSkillObelisk] failed to apply recovered " .. name .. ": " .. tostring(err))
+    end
+end
+
+-- The server only learns that the recovered values reached this client from the
+-- next sync, so every sync must send even if its data looks unchanged.
+local function forceProgressSyncs()
+    local syncs = {
+        SurvivorSkillObeliskAmbitionSync,
+        SurvivorSkillObeliskHiddenSkillSync,
+        SurvivorSkillObeliskInventionSync,
+        SurvivorSkillObeliskSongSync,
+    }
+    for _, sync in pairs(syncs) do
+        sync.lastSignature = nil
+    end
+end
+
 local function onRecoveredData(args)
     local player = getSpecificPlayer(0)
     if player == nil or args == nil then
         return
     end
 
-    applyRecipes(player, args.recipes)
-    applyLiterature(player, args.literature)
-    applyPrintMedia(player, args.printMedia)
-    applyWatchedMedia(player, args.watchedMedia)
-    applyLearnedSongs(player, args.learnedSongs)
-    applyAmbitions(player, args.ambitions)
-    applyHiddenSkills(player, args.hiddenSkills)
-    applyInventions(player, args.inventions)
+    applyStep("recipes", applyRecipes, player, args.recipes)
+    applyStep("literature", applyLiterature, player, args.literature)
+    applyStep("print media", applyPrintMedia, player, args.printMedia)
+    applyStep("watched media", applyWatchedMedia, player, args.watchedMedia)
+    applyStep("songs", applyLearnedSongs, player, args.learnedSongs)
+    applyStep("ambitions", applyAmbitions, player, args.ambitions, args.reapply)
+    applyStep("hidden skills", applyHiddenSkills, player, args.hiddenSkills)
+    applyStep("inventions", applyInventions, player, args.inventions)
+    forceProgressSyncs()
+    if args.reapply then
+        return
+    end
     sendSyncPlayerFields(player, SYNC_RECIPES_AND_BOOKS)
     HaloTextHelper.addGoodText(player, "Skills recovered")
 end

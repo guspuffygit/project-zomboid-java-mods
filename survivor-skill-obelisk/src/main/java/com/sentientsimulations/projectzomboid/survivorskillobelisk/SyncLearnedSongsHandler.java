@@ -61,6 +61,7 @@ public final class SyncLearnedSongsHandler {
             return;
         }
         int mirrored = mirrorTracks(tracks, modData, LuaManager.platform::newTable);
+        RecoveryGuard.check(player);
         LOGGER.debug(
                 "[SurvivorSkillObelisk] syncLearnedSongs: mirrored {} songs for {}",
                 mirrored,
