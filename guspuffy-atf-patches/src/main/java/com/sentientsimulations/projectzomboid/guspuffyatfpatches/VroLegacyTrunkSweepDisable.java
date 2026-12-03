@@ -80,11 +80,11 @@ public final class VroLegacyTrunkSweepDisable {
         }
     }
 
-    private static boolean isLegacySweep(LuaClosure closure) {
+    static boolean isLegacySweep(LuaClosure closure) {
         if (closure == null || closure.prototype == null) {
             return false;
         }
-        return SOURCE_FILE.equals(closure.prototype.file)
+        return SOURCE_FILE.equals(closure.prototype.origin.file())
                 && CALLBACK_NAME.equals(closure.prototype.name);
     }
 }

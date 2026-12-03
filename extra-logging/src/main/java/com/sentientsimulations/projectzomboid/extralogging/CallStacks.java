@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import se.krka.kahlua.vm.Coroutine;
 import se.krka.kahlua.vm.LuaCallFrame;
+import se.krka.kahlua.vm.Prototype;
 import zombie.Lua.LuaManager;
 
 /** Short Lua and Java call paths for audit lines that need to name the code that acted. */
@@ -30,12 +31,15 @@ public final class CallStacks {
             if (frame == null || frame.closure == null || frame.closure.prototype == null) {
                 continue;
             }
-            String file = frame.closure.prototype.filename;
-            String name = frame.closure.prototype.name;
-            int slash = file != null ? file.lastIndexOf('/') : -1;
-            frames.add((slash >= 0 ? file.substring(slash + 1) : file) + ":" + name);
+            frames.add(frameLabel(frame.closure.prototype));
         }
         return frames;
+    }
+
+    static String frameLabel(Prototype prototype) {
+        String file = prototype.origin.filename();
+        int slash = file != null ? file.lastIndexOf('/') : -1;
+        return (slash >= 0 ? file.substring(slash + 1) : file) + ":" + prototype.name;
     }
 
     public static List<String> javaStack() {

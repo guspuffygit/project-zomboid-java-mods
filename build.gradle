@@ -7,7 +7,7 @@ plugins {
 	id 'io.freefair.lombok' version '9.5.0' apply false
 }
 
-String stormVersion = '42.22.2_2.16.7'
+String stormVersion = '42.23.0_2.16.9'
 
 def os = OperatingSystem.current()
 def styluaVersion = '2.4.1'
