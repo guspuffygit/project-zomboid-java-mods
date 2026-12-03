@@ -23,10 +23,10 @@ import zombie.network.packets.character.PlayerPacket;
  * A stationary synthetic {@link IsoPlayer} streamed to clients the same way the security mod's
  * ESP-trap decoys are: never registered in {@code GameServer.IDToPlayerMap} (so it is not a real
  * player for saves, counts or PvP), introduced to each relevant connection with {@code
- * ConnectedPlayer}/{@code ExtraInfo}/{@code Equip} and kept alive with periodic {@code
- * PlayerUpdateReliable} packets whose position never changes. Because the server never answers
- * {@code PlayerDataRequest} for it, the introduction is simply repeated every few seconds; a repeat
- * is a client-side no-op while the NPC is known and a re-create after a timeout.
+ * ConnectedPlayer}/{@code PlayerRole}/{@code ExtraInfo}/{@code Equip} and kept alive with periodic
+ * {@code PlayerUpdateReliable} packets whose position never changes. Because the server never
+ * answers {@code PlayerDataRequest} for it, the introduction is simply repeated every few seconds;
+ * a repeat is a client-side no-op while the NPC is known and a re-create after a timeout.
  *
  * <p>Construct on the server main thread only — the {@link IsoPlayer} constructor touches the
  * world's object lists.
@@ -160,7 +160,7 @@ public final class CasinoNpc {
         p.setUsername(name);
         p.setDisplayName(name);
         p.setOnlineID(id);
-        p.setInvisible(false, false);
+        p.setInvisible(false);
         p.remote = true;
         dress(p);
         try {
@@ -204,7 +204,7 @@ public final class CasinoNpc {
         }
     }
 
-    /** Push identity, role flags and hand items to one connection. Safe to repeat. */
+    /** Push identity, role, cheat flags and hand items to one connection. Safe to repeat. */
     public void introduce(UdpConnection conn) {
         if (fake == null) {
             return;
