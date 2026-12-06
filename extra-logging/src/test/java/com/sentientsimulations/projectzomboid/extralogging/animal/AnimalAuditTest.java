@@ -194,6 +194,71 @@ class AnimalAuditTest {
         assertNull(AnimalAuditContext.actor());
     }
 
+    private record FakePending(IsoPlayer player, int itemId) {}
+
+    @Test
+    void stormTransferScopeNamesTheRecordsPlayer() throws Exception {
+        IsoPlayer player = allocate(IsoPlayer.class);
+        set(player, "username", "Dee");
+        set(player, "steamId", 43L);
+        Frame frame =
+                (Frame)
+                        AnimalAudit.stormTransferEnter(
+                                "StormTransfer.floorDrop", new FakePending(player, 5));
+        assertEquals(
+                new Actor("StormTransfer.floorDrop", "Dee", "43", false),
+                AnimalAuditContext.actor());
+        AnimalAudit.scopeExit(frame);
+        assertNull(AnimalAuditContext.actor());
+    }
+
+    @Test
+    void stormTransferScopeSurvivesAnUnreadableRecord() {
+        Frame frame = (Frame) AnimalAudit.stormTransferEnter("StormTransfer.place", "no player");
+        assertEquals("StormTransfer.place", AnimalAuditContext.actor().source());
+        assertNull(AnimalAuditContext.actor().username());
+        AnimalAudit.scopeExit(frame);
+        assertNull(AnimalAuditContext.actor());
+    }
+
+    @Test
+    void killInInventoryLogsThePostKillState() throws Exception {
+        IsoAnimal hen = animal(6, 8, "hen", null, true);
+        setPos(hen, 1F, 2F, 0F);
+        Frame frame = AnimalAuditContext.enter(PLAYER);
+        frame.event = "kill-in-inventory";
+        frame.animal = hen;
+        frame.subject = AnimalAudit.subject(hen);
+        frame.pos = AnimalAudit.pos(hen);
+        frame.from = "item(12)";
+        set(hen, "health", 0.0F);
+        setPos(hen, 30F, 40F, 0F);
+        assertEquals(
+                "event=kill-in-inventory animalId=6 oid=8 type=hen breed=- alive=false"
+                        + " pos=30,40,0 from=item(12) to=killed player=Bob steamId=7656"
+                        + " source=ISPickupAnimal",
+                AnimalAudit.actionLine(frame, PLAYER));
+        AnimalAudit.scopeExit(frame);
+        assertNull(AnimalAuditContext.actor());
+    }
+
+    @Test
+    void grabbedAndHandHeldAnimalsNameTheirItem() throws Exception {
+        IsoAnimal hen = animal(6, 8, "hen", null, true);
+        assertEquals("item(?)", AnimalAudit.grabbedItem(hen));
+        assertEquals("item(?)", AnimalAudit.handsHolder(null, hen));
+        set(hen, "itemId", 321);
+        assertEquals("item(321)", AnimalAudit.grabbedItem(hen));
+        assertEquals("item(321)", AnimalAudit.handsHolder(allocate(IsoPlayer.class), hen));
+    }
+
+    @Test
+    void trailerPositionIsTheVehicles() throws Exception {
+        BaseVehicle trailer = allocate(BaseVehicle.class);
+        setPos(trailer, 500.5F, 600.9F, 0F);
+        assertEquals("500,600,0", AnimalAudit.pos(trailer));
+    }
+
     @Test
     void chickenpocalypseLiftsChurnSuppression() {
         AnimalAudit.suppressEnter();

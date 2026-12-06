@@ -8,14 +8,17 @@ import com.sentientsimulations.projectzomboid.extralogging.ExtraLoggerFactory;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Actor;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Frame;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.State;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import se.krka.kahlua.vm.KahluaTable;
+import zombie.characters.IsoPlayer;
 import zombie.characters.animals.IsoAnimal;
 import zombie.characters.animals.datas.AnimalData;
 import zombie.inventory.InventoryItem;
 import zombie.inventory.types.AnimalInventoryItem;
 import zombie.iso.IsoGridSquare;
+import zombie.iso.IsoMovingObject;
 import zombie.iso.IsoObject;
 import zombie.iso.objects.IsoDeadBody;
 import zombie.network.fields.character.Player;
@@ -54,15 +57,7 @@ public final class AnimalAudit {
         Frame frame = (Frame) frameObj;
         try {
             if (frame != null && completed && frame.event != null) {
-                emit(
-                        line(
-                                frame.event,
-                                frame.subject,
-                                frame.pos,
-                                frame.from,
-                                "butcher".equals(frame.event) ? "butchered" : "killed",
-                                AnimalAuditContext.actor(),
-                                ""));
+                emit(actionLine(frame, AnimalAuditContext.actor()));
             }
         } catch (Throwable t) {
             LOGGER.error("animal-audit: actionExit failed", t);
@@ -71,10 +66,50 @@ public final class AnimalAudit {
         }
     }
 
+    /** A killed animal is re-read here, so the line shows it dead where the kill left it. */
+    static String actionLine(Frame frame, Actor actor) {
+        IsoAnimal killed = frame.animal instanceof IsoAnimal a ? a : null;
+        return line(
+                frame.event,
+                killed != null ? subject(killed) : frame.subject,
+                killed != null ? pos(killed) : frame.pos,
+                frame.from,
+                "butcher".equals(frame.event) ? "butchered" : "killed",
+                actor,
+                "");
+    }
+
     public static Object transactionEnter(Object connectionPlayer) {
         Object player = connectionPlayer instanceof Player p ? p.getPlayer() : null;
         return AnimalAuditContext.enter(Actor.ofPlayer("ItemTransaction", player, false));
     }
+
+    /** {@code pending} is one of {@code StormTransferHandler}'s private records. */
+    public static Object stormTransferEnter(String source, Object pending) {
+        Object player = null;
+        try {
+            if (pending != null) {
+                player = PENDING_PLAYER.get(pending.getClass()).invoke(pending);
+            }
+        } catch (Throwable t) {
+            LOGGER.error("animal-audit: stormTransferEnter failed", t);
+        }
+        return AnimalAuditContext.enter(Actor.ofPlayer(source, player, false));
+    }
+
+    private static final ClassValue<Method> PENDING_PLAYER =
+            new ClassValue<>() {
+                @Override
+                protected Method computeValue(Class<?> type) {
+                    try {
+                        Method accessor = type.getDeclaredMethod("player");
+                        accessor.setAccessible(true);
+                        return accessor;
+                    } catch (NoSuchMethodException e) {
+                        throw new IllegalStateException(type.getName() + " has no player()", e);
+                    }
+                }
+            };
 
     public static Object adminPacketEnter(Object connection) {
         return AnimalAuditContext.enter(
@@ -248,8 +283,8 @@ public final class AnimalAudit {
                     line(
                             "trailer-in",
                             subject(animal),
-                            pos(animal),
-                            player != null ? "hands" : holder(animal),
+                            vehicleObj instanceof BaseVehicle v ? pos(v) : pos(animal),
+                            player != null ? handsHolder(player, animal) : holder(animal),
                             trailer(vehicleObj),
                             actor,
                             ""));
@@ -322,7 +357,7 @@ public final class AnimalAudit {
                             subject(animal),
                             pos(animal),
                             hutch(hutchObj),
-                            grab ? "item" : "released",
+                            grab ? grabbedItem(animal) : "released",
                             actor,
                             ""));
         } catch (Throwable t) {
@@ -484,12 +519,12 @@ public final class AnimalAudit {
                 + " alive=false";
     }
 
-    static String pos(IsoAnimal animal) {
-        return (int) Math.floor(animal.getX())
+    static String pos(IsoMovingObject o) {
+        return (int) Math.floor(o.getX())
                 + ","
-                + (int) Math.floor(animal.getY())
+                + (int) Math.floor(o.getY())
                 + ","
-                + (int) Math.floor(animal.getZ());
+                + (int) Math.floor(o.getZ());
     }
 
     static String holder(IsoAnimal animal) {
@@ -527,6 +562,21 @@ public final class AnimalAudit {
         return itemObj instanceof InventoryItem item ? "item(" + item.getID() + ")" : "item(?)";
     }
 
+    /** {@code ISHutchGrabAnimal} binds the new item before it empties the hutch slot. */
+    static String grabbedItem(IsoAnimal animal) {
+        return animal.getItemID() != 0 ? "item(" + animal.getItemID() + ")" : "item(?)";
+    }
+
+    static String handsHolder(Object player, IsoAnimal animal) {
+        if (player instanceof IsoPlayer p && p.getInventory() != null) {
+            AnimalInventoryItem item = p.getInventory().getAnimalInventoryItem(animal);
+            if (item != null) {
+                return itemHolder(item);
+            }
+        }
+        return grabbedItem(animal);
+    }
+
     private static void captureActionSubject(Frame frame, String type, Object action) {
         if (!(action instanceof KahluaTable table)) {
             return;
@@ -536,6 +586,7 @@ public final class AnimalAudit {
                 && item.getAnimal() != null) {
             IsoAnimal animal = item.getAnimal();
             frame.event = "kill-in-inventory";
+            frame.animal = animal;
             frame.subject = subject(animal);
             frame.pos = pos(animal);
             frame.from = itemHolder(item);

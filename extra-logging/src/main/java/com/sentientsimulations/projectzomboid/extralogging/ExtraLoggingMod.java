@@ -53,6 +53,7 @@ public class ExtraLoggingMod implements ZomboidMod {
         transformers.add(new IsoHutchPatch());
         transformers.add(new NetTimedActionPatch());
         transformers.add(new TransactionPatch());
+        transformers.add(new StormTransferPatch());
         transformers.add(new AnimalUpdatePacketPatch());
         transformers.add(new AnimalInstanceManagerPatch());
         transformers.add(AnimalChurnPatch.populationManager());

@@ -42,6 +42,7 @@ public final class AnimalAuditContext {
         final Actor actor;
         final int removeAllCount;
         String event;
+        Object animal;
         String subject;
         String pos;
         String from;
