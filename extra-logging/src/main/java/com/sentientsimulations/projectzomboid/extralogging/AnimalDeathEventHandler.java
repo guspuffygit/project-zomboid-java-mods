@@ -3,14 +3,15 @@ package com.sentientsimulations.projectzomboid.extralogging;
 import static io.pzstorm.storm.logging.StormLogger.LOGGER;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalFatalHealthDrop;
 import com.sentientsimulations.projectzomboid.extralogging.models.AnimalDeathLog;
+import io.pzstorm.storm.animal.AnimalDeathCause;
+import io.pzstorm.storm.animal.AnimalDeathCauses;
+import io.pzstorm.storm.animal.AnimalFatalDrop;
 import java.util.ArrayList;
 import java.util.StringJoiner;
 import zombie.GameTime;
 import zombie.characters.IsoGameCharacter;
 import zombie.characters.IsoPlayer;
-import zombie.characters.IsoZombie;
 import zombie.characters.animals.IsoAnimal;
 import zombie.characters.animals.behavior.BaseAnimalBehavior;
 import zombie.characters.animals.datas.AnimalBreed;
@@ -23,7 +24,8 @@ import zombie.iso.objects.IsoHutch;
  * Logs {@code OnAnimalDeath}. Animals never reach {@link DeathEventHandler}: {@code IsoAnimal}
  * extends {@code IsoPlayer}, but Storm's death trigger tests for animals before players, so they
  * arrive as their own event with a player-shaped payload that does not apply (no username, traits
- * or perks) and livestock-specific state that does.
+ * or perks) and livestock-specific state that does. The cause comes from Storm's verdict on the
+ * event; this class only maps it onto the log's cause strings.
  */
 public class AnimalDeathEventHandler {
 
@@ -31,23 +33,15 @@ public class AnimalDeathEventHandler {
             "================================================================================";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    /** Hunger/thirst above this drains health in {@code AnimalData.updateHealth}. */
-    private static final float NEGLECT_THRESHOLD = 0.8F;
-
-    /** Age fraction at which {@code AnimalData.checkOld} starts draining health. */
-    private static final float OLD_AGE_THRESHOLD = 0.95F;
-
-    private static final String DIE_AT_BIRTH_DISORDER = "dieatbirth";
-
     private static final long GAME_MILLIS_PER_HOUR = 3600000L;
 
     private static final org.slf4j.Logger logger = ExtraLoggerFactory.createLogger("animal-deaths");
     private static final org.slf4j.Logger jsonLogger =
             ExtraLoggerFactory.createLogger("animal-deaths", "json");
 
-    public static void onAnimalDeath(IsoAnimal animal) {
+    public static void onAnimalDeath(IsoAnimal animal, AnimalDeathCauses.Verdict verdict) {
         try {
-            AnimalDeathLog log = buildLog(animal);
+            AnimalDeathLog log = buildLog(animal, verdict);
             writeDeathEntry(log);
             jsonLogger.info(OBJECT_MAPPER.writeValueAsString(log));
             LOGGER.debug(
@@ -57,7 +51,7 @@ public class AnimalDeathEventHandler {
         }
     }
 
-    private static AnimalDeathLog buildLog(IsoAnimal animal) {
+    private static AnimalDeathLog buildLog(IsoAnimal animal, AnimalDeathCauses.Verdict verdict) {
         AnimalDeathLog log = new AnimalDeathLog();
 
         AnimalData data = animal.getData();
@@ -76,7 +70,7 @@ public class AnimalDeathEventHandler {
         }
         log.setMeatRatio(animal.getMeatRatio());
 
-        appendDeathCause(log, animal);
+        appendDeathCause(log, animal, verdict);
 
         log.setX(animal.getX());
         log.setY(animal.getY());
@@ -127,71 +121,62 @@ public class AnimalDeathEventHandler {
         return log;
     }
 
-    private static void appendDeathCause(AnimalDeathLog log, IsoAnimal animal) {
-        IsoGameCharacter attacker = animal.getAttackedBy();
-        AnimalData data = animal.getData();
-        Double hoursSinceAttack = gameHoursSinceLastAttack(animal);
-        log.setGameHoursSinceLastAttack(hoursSinceAttack);
-        AnimalFatalHealthDrop.Record drop = AnimalFatalHealthDrop.get(animal);
-        appendFatalDrop(log, drop);
+    private static void appendDeathCause(
+            AnimalDeathLog log, IsoAnimal animal, AnimalDeathCauses.Verdict verdict) {
+        log.setGameHoursSinceLastAttack(gameHoursSinceLastAttack(animal));
+        appendFatalDrop(log, verdict.fatalDrop());
+        log.setDeathCause(causeName(verdict.cause()));
 
-        // IsoAnimal extends IsoPlayer, so animals must be tested before players.
-        if (attacker instanceof IsoAnimal killerAnimal) {
-            log.setDeathCause("Animal");
-            log.setKillerType("Animal");
-            log.setKillerAnimalType(killerAnimal.getAnimalType());
-        } else if (attacker instanceof IsoZombie) {
-            log.setDeathCause("Zombie");
-            log.setKillerType("Zombie");
-        } else if (attacker instanceof IsoPlayer killerPlayer) {
-            log.setDeathCause("Player");
-            log.setKillerType("Player");
-            log.setKillerUsername(killerPlayer.getUsername());
-            log.setKillerSteamId(killerPlayer.getSteamID());
-        } else if (animal.isRoadKill()) {
-            log.setDeathCause("Vehicle");
-        } else if (animal.isOnFire()) {
-            log.setDeathCause("Fire");
-        } else if (attacker != null) {
-            log.setDeathCause(attacker.getClass().getSimpleName());
-            log.setKillerType(attacker.getClass().getSimpleName());
-        } else if (animal.getHutch() != null && animal.getHealth() > 0.0F) {
-            // Storm's IsoHutch.killAnimal seam fires before setHealth(0), so a hutched animal
-            // arriving with health > 0 can only be a meta-predator kill; in-hutch health-drain
-            // deaths arrive at <= 0.
-            log.setDeathCause("MetaPredator");
-            log.setKillerType("MetaPredator");
-        } else if (drop != null && classifyFatalDrop(log, animal, data, drop)) {
-            // Cause pinned by the call path that zeroed the health.
-        } else if (hoursSinceAttack != null) {
-            // The only hit that leaves attackedTimer set with no attacker is the outside-hutch
-            // meta predator (hitConsequences with a null wielder); flee logic clears both together.
-            log.setDeathCause("MetaPredator");
-            log.setKillerType("MetaPredator");
-        } else if (animal.geneticDisorder.contains(DIE_AT_BIRTH_DISORDER)) {
-            log.setDeathCause("DiedAtBirth");
-        } else if (animal.isWild() && Boolean.TRUE.equals(log.getWildAndHurt())) {
-            // Wounded wild animals flee, drop the attacker, and die when the drop-dead timer runs
-            // out.
-            log.setDeathCause("WildWounded");
-        } else if (data != null && data.reduceHealthDueToMilk()) {
-            log.setDeathCause("MilkOverfill");
-        } else if (animal.getHunger() > NEGLECT_THRESHOLD) {
-            log.setDeathCause("Starvation");
-        } else if (animal.getThirst() > NEGLECT_THRESHOLD) {
-            log.setDeathCause("Dehydration");
-        } else if (animal.isGeriatric()
-                || (data != null && data.getGeriatricPercentage() >= OLD_AGE_THRESHOLD)) {
-            log.setDeathCause("OldAge");
-        } else if (animal.getHutch() != null) {
-            // Health drained inside the hutch without hunger/thirst/age standing out — dirt decay.
-            log.setDeathCause("HutchNeglect");
-        } else {
-            log.setDeathCause("Unknown");
+        IsoGameCharacter killer = verdict.killer();
+        switch (verdict.cause()) {
+            case ANIMAL -> {
+                log.setKillerType("Animal");
+                if (killer instanceof IsoAnimal killerAnimal) {
+                    log.setKillerAnimalType(killerAnimal.getAnimalType());
+                }
+            }
+            case ZOMBIE -> log.setKillerType("Zombie");
+            case PLAYER, VEHICLE -> {
+                if (killer instanceof IsoPlayer killerPlayer) {
+                    log.setKillerType("Player");
+                    log.setKillerUsername(killerPlayer.getUsername());
+                    log.setKillerSteamId(killerPlayer.getSteamID());
+                }
+            }
+            case META_PREDATOR -> log.setKillerType("MetaPredator");
+            default -> {
+                if (killer != null) {
+                    log.setKillerType(killer.getClass().getSimpleName());
+                }
+            }
         }
     }
 
-    private static void appendFatalDrop(AnimalDeathLog log, AnimalFatalHealthDrop.Record drop) {
+    static String causeName(AnimalDeathCause cause) {
+        return switch (cause) {
+            case PLAYER -> "Player";
+            case ZOMBIE -> "Zombie";
+            case ANIMAL -> "Animal";
+            case VEHICLE -> "Vehicle";
+            case VEHICLE_CRASH -> "VehicleCrash";
+            case FIRE -> "Fire";
+            case META_PREDATOR -> "MetaPredator";
+            case NOT_MILKED -> "MilkOverfill";
+            case STARVATION -> "Starvation";
+            case THIRST -> "Dehydration";
+            case OLD_AGE -> "OldAge";
+            case DIRTY_COOP -> "HutchNeglect";
+            case WILD_WOUNDED -> "WildWounded";
+            case DIED_AT_BIRTH -> "DiedAtBirth";
+            case LUA_SCRIPT -> "LuaScript";
+            case SPAWNED_DEAD -> "SpawnedDead";
+            case LOADED_DEAD -> "LoadedDead";
+            case CORPSE_REMATERIALIZED -> "CorpseRematerialized";
+            case UNKNOWN -> "Unknown";
+        };
+    }
+
+    private static void appendFatalDrop(AnimalDeathLog log, AnimalFatalDrop drop) {
         if (drop == null) {
             return;
         }
@@ -201,63 +186,6 @@ public class AnimalDeathEventHandler {
         log.setFatalDropHunger(drop.hunger());
         log.setFatalDropThirst(drop.thirst());
         log.setFatalDropDuringMetaCatchUp(drop.duringMetaCatchUp());
-    }
-
-    /**
-     * Maps the caller that zeroed the animal's health to a cause. Storm records the path at the
-     * {@code IsoAnimal.setHealth} seam, so this is ground truth for the attacker-less drains that
-     * the vitals at death time can no longer tell apart (meta catch-up feeds the animal after
-     * starving it; a ranch that spawns its stock dead never ran a stat tick at all). Returns false
-     * when the site is not one the vanilla source accounts for, leaving the vitals heuristics to
-     * decide.
-     */
-    private static boolean classifyFatalDrop(
-            AnimalDeathLog log,
-            IsoAnimal animal,
-            AnimalData data,
-            AnimalFatalHealthDrop.Record drop) {
-        String site = drop.site();
-        switch (site) {
-            case "RandomizedRanchBase.randomizeRanch" -> log.setDeathCause("SpawnedDead");
-            case "IsoAnimal.load" -> log.setDeathCause("LoadedDead");
-            case "IsoAnimal.copyFrom" -> log.setDeathCause("CorpseRematerialized");
-            case "AnimalData.updateMilk" -> log.setDeathCause("MilkOverfill");
-            case "AnimalData.checkOld" -> log.setDeathCause("OldAge");
-            case "AnimalData.updateHealth" -> {
-                if (animal.isGeriatric()) {
-                    log.setDeathCause("OldAge");
-                } else if (drop.hunger() >= drop.thirst()) {
-                    log.setDeathCause("Starvation");
-                } else {
-                    log.setDeathCause("Dehydration");
-                }
-            }
-            case "IsoAnimal.carCrash" -> log.setDeathCause("VehicleCrash");
-            case "IsoAnimal.Hit" -> log.setDeathCause("Vehicle");
-            case "IsoAnimal.HitByAnimal" -> {
-                log.setDeathCause("Animal");
-                log.setKillerType("Animal");
-            }
-            case "IsoAnimal.hitConsequences" -> {
-                // A hit with no attacker recorded is the outside-hutch meta predator.
-                log.setDeathCause("MetaPredator");
-                log.setKillerType("MetaPredator");
-            }
-            default -> {
-                if (site.startsWith("BaseAnimalBehavior.")) {
-                    log.setDeathCause("WildWounded");
-                } else if (isLuaDriven(drop.path())) {
-                    log.setDeathCause("LuaScript");
-                } else {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    private static boolean isLuaDriven(String path) {
-        return path.contains("Kahlua") || path.contains("LuaCaller") || path.contains("LuaManager");
     }
 
     private static Double gameHoursSinceLastAttack(IsoAnimal animal) {

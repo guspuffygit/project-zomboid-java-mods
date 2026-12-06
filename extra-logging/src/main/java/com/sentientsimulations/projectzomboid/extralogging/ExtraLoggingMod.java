@@ -5,6 +5,7 @@ import static io.pzstorm.storm.logging.StormLogger.LOGGER;
 import com.sentientsimulations.projectzomboid.extralogging.containerhistory.ContainerHistoryHandler;
 import com.sentientsimulations.projectzomboid.extralogging.containerhistory.QueryContainerHistoryHandler;
 import com.sentientsimulations.projectzomboid.extralogging.patch.*;
+import io.pzstorm.storm.animal.AnimalDeathCauses;
 import io.pzstorm.storm.core.StormClassTransformer;
 import io.pzstorm.storm.event.core.StormEventDispatcher;
 import io.pzstorm.storm.event.core.SubscribeEvent;
@@ -87,7 +88,9 @@ public class ExtraLoggingMod implements ZomboidMod {
 
     @SubscribeEvent
     public void onAnimalDeath(OnAnimalDeathEvent event) {
-        AnimalDeathEventHandler.onAnimalDeath(event.animal);
+        AnimalDeathEventHandler.onAnimalDeath(
+                event.animal,
+                new AnimalDeathCauses.Verdict(event.cause, event.killer, event.fatalDrop));
     }
 
     // Item events

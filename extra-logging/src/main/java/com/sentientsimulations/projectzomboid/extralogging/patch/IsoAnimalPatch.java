@@ -1,7 +1,6 @@
 package com.sentientsimulations.projectzomboid.extralogging.patch;
 
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAudit;
-import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalFatalHealthDrop;
 import io.pzstorm.storm.core.StormClassTransformer;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.dynamic.ClassFileLocator;
@@ -10,21 +9,14 @@ import net.bytebuddy.matcher.ElementMatchers;
 import net.bytebuddy.pool.TypePool;
 
 /**
- * Wraps {@code IsoAnimal.setHealth(float)} so {@link AnimalFatalHealthDrop} sees every health write
- * and stores the calling path of the first fatal one. Observation only; the health write is
- * untouched. Sits beside Storm's own {@code AnimalDeathBypassPatch} seams on the same class.
- *
- * <p>Also feeds the animal audit. {@code delete()} records where the animal was before it leaves
- * its square, and {@code checkForChickenpocalypse} lifts churn suppression, because its deletes are
- * never routine even when they run inside {@code grow}.
- *
- * <p>Re-validate on game updates: assumes {@code setHealth(float)} stays the single override every
- * animal health drain routes through.
+ * Feeds the animal audit. {@code delete()} records where the animal was before it leaves its
+ * square, and {@code checkForChickenpocalypse} lifts churn suppression, because its deletes are
+ * never routine even when they run inside {@code grow}. Sits beside Storm's own {@code
+ * AnimalDeathBypassPatch} seams on the same class.
  */
 public class IsoAnimalPatch extends StormClassTransformer {
 
     static final String TARGET = "zombie.characters.animals.IsoAnimal";
-    static final String ADVICE = IsoAnimalPatch.class.getName() + "$SetHealthAdvice";
     static final String DELETE_ADVICE = IsoAnimalPatch.class.getName() + "$DeleteAdvice";
     static final String CHICKENPOCALYPSE_ADVICE =
             IsoAnimalPatch.class.getName() + "$ChickenpocalypseAdvice";
@@ -44,27 +36,10 @@ public class IsoAnimalPatch extends StormClassTransformer {
         PatchTargets.require(
                 typePool, TARGET, chickenpocalypse, "checkForChickenpocalypse(IsoAnimal)");
         return builder.visit(
-                        Advice.to(typePool.describe(ADVICE).resolve(), locator)
-                                .on(
-                                        ElementMatchers.named("setHealth")
-                                                .and(ElementMatchers.takesArguments(float.class))))
-                .visit(Advice.to(typePool.describe(DELETE_ADVICE).resolve(), locator).on(delete))
+                        Advice.to(typePool.describe(DELETE_ADVICE).resolve(), locator).on(delete))
                 .visit(
                         Advice.to(typePool.describe(CHICKENPOCALYPSE_ADVICE).resolve(), locator)
                                 .on(chickenpocalypse));
-    }
-
-    public static class SetHealthAdvice {
-
-        @Advice.OnMethodEnter(suppress = Throwable.class)
-        public static float onEnter(@Advice.This Object self) {
-            return AnimalFatalHealthDrop.healthBefore(self);
-        }
-
-        @Advice.OnMethodExit(suppress = Throwable.class)
-        public static void onExit(@Advice.This Object self, @Advice.Enter float before) {
-            AnimalFatalHealthDrop.afterSet(self, before);
-        }
     }
 
     public static class DeleteAdvice {
