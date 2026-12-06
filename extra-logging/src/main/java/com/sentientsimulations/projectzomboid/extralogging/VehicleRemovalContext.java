@@ -33,6 +33,24 @@ public final class VehicleRemovalContext {
         return scope == null ? null : scope.describe();
     }
 
+    /** {@code module.command} of the client command in scope, or null outside one. */
+    public static String command() {
+        Scope scope = CURRENT.get();
+        return scope == null || scope.connection == null ? null : scope.readCommand();
+    }
+
+    public static String username() {
+        Scope scope = CURRENT.get();
+        return scope == null || scope.connection == null ? null : scope.readUsername();
+    }
+
+    public static String steamId() {
+        Scope scope = CURRENT.get();
+        return scope == null || scope.connection == null
+                ? null
+                : String.valueOf(scope.connection.getSteamId());
+    }
+
     private static final class Scope {
         final String kind;
         final UdpConnection connection;

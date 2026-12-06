@@ -48,6 +48,16 @@ public class ExtraLoggingMod implements ZomboidMod {
         transformers.add(new VehicleManagerPatch());
         transformers.add(new VehiclesDB2Patch());
         transformers.add(new IsoAnimalPatch());
+        transformers.add(new AnimalInventoryItemPatch());
+        transformers.add(new IsoGridSquareAnimalDropPatch());
+        transformers.add(new IsoHutchPatch());
+        transformers.add(new NetTimedActionPatch());
+        transformers.add(new TransactionPatch());
+        transformers.add(new AnimalUpdatePacketPatch());
+        transformers.add(new AnimalInstanceManagerPatch());
+        transformers.add(AnimalChurnPatch.populationManager());
+        transformers.add(AnimalChurnPatch.virtualAnimal());
+        transformers.add(AnimalChurnPatch.animalData());
         transformers.add(new PvpHitParsePatch());
         transformers.add(new PvpHitProcessPatch());
         transformers.add(new PvpHitBodyDamagePatch());
