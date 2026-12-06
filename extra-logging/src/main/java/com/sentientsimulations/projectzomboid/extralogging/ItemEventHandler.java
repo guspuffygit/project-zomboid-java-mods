@@ -19,7 +19,6 @@ import zombie.network.PZNetKahluaNull;
 import zombie.network.PZNetKahluaTableImpl;
 import zombie.network.fields.ContainerID;
 import zombie.network.fields.NetObject;
-import zombie.network.fields.character.PlayerID;
 import zombie.network.packets.NetTimedActionPacket;
 import zombie.network.packets.SledgehammerDestroyPacket;
 import zombie.scripting.entity.components.crafting.CraftRecipe;
@@ -235,16 +234,13 @@ public class ItemEventHandler {
                         .error("Unable to add extraLog information to {}", actionType, e);
             }
 
-            PlayerID playerId = (PlayerID) event.getField("playerId");
             loggerFor(actionType)
                     .info(
-                            "{}: steamId={}, user={}, pos=({},{},{}), state={}, actionType={}{}",
+                            "{}: steamId={}, user={}, pos={}, state={}, actionType={}{}",
                             event.getName(),
                             event.steamId,
                             event.username,
-                            playerId.getX(),
-                            playerId.getY(),
-                            playerId.getZ(),
+                            Positions.of(event.getField("player")),
                             event.getField("state"),
                             actionType,
                             extraLog);
