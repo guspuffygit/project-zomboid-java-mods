@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Actor;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Frame;
+import io.pzstorm.storm.transfer.StormTransferHandler;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -194,31 +195,37 @@ class AnimalAuditTest {
         assertNull(AnimalAuditContext.actor());
     }
 
-    private record FakePending(IsoPlayer player, int itemId) {}
-
     @Test
-    void stormTransferScopeNamesTheRecordsPlayer() throws Exception {
+    void stormTransferNamesItsPlayerWhenNoScopeDoes() throws Exception {
         IsoPlayer player = allocate(IsoPlayer.class);
         set(player, "username", "Dee");
         set(player, "steamId", 43L);
-        Frame frame =
-                (Frame)
-                        AnimalAudit.stormTransferEnter(
-                                "StormTransfer.floorDrop", new FakePending(player, 5));
-        assertEquals(
-                new Actor("StormTransfer.floorDrop", "Dee", "43", false),
-                AnimalAuditContext.actor());
-        AnimalAudit.scopeExit(frame);
+        setStormMover(player);
+        try {
+            assertEquals(
+                    new Actor("StormTransfer", "Dee", "43", false), AnimalAuditContext.actor());
+        } finally {
+            setStormMover(null);
+        }
         assertNull(AnimalAuditContext.actor());
     }
 
     @Test
-    void stormTransferScopeSurvivesAnUnreadableRecord() {
-        Frame frame = (Frame) AnimalAudit.stormTransferEnter("StormTransfer.place", "no player");
-        assertEquals("StormTransfer.place", AnimalAuditContext.actor().source());
-        assertNull(AnimalAuditContext.actor().username());
-        AnimalAudit.scopeExit(frame);
-        assertNull(AnimalAuditContext.actor());
+    void scopedActorOutranksTheStormTransfer() throws Exception {
+        setStormMover(allocate(IsoPlayer.class));
+        Frame frame = (Frame) AnimalAudit.transactionEnter(null);
+        try {
+            assertEquals("ItemTransaction", AnimalAuditContext.actor().source());
+        } finally {
+            AnimalAudit.scopeExit(frame);
+            setStormMover(null);
+        }
+    }
+
+    private static void setStormMover(IsoPlayer player) throws Exception {
+        Field field = StormTransferHandler.class.getDeclaredField("executingPlayer");
+        field.setAccessible(true);
+        field.set(null, player);
     }
 
     @Test

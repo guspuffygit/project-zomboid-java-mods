@@ -29,8 +29,6 @@ class CallStacksTest {
 
     @Test
     void chunkWithoutASourceFileStillGetsAFrame() {
-        assertEquals(
-                "null:reload",
-                CallStacks.frameLabel(prototype(ChunkOrigin.NONE, "reload")));
+        assertEquals("null:reload", CallStacks.frameLabel(prototype(ChunkOrigin.NONE, "reload")));
     }
 }
