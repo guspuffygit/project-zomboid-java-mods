@@ -26,17 +26,15 @@ import zombie.vehicles.VehiclePart;
 /**
  * Server-side AVCS permission gate for taking items out of a claimed vehicle's containers. AVCS's
  * own container enforcement is client Lua only ({@code ISInventoryTransferAction:isValid} plus loot
- * panel filtering), and the server applies {@code RemoveInventoryItemFromContainerPacket} to any
- * container the client names without checking who sent it. Containers with no door — roof racks,
- * side storage, gloveboxes — have no vanilla gate either, so a modified client, or an honest one
- * whose claim DB has not arrived yet, could empty a claimed vehicle.
+ * panel filtering). Containers with no door — roof racks, side storage, gloveboxes — have no
+ * vanilla gate either, so a modified client, or an honest one whose claim DB has not arrived yet,
+ * could empty a claimed vehicle.
  *
- * <p>Two packets carry a client's take-out: {@code ItemTransactionPacket} (the request an honest
- * client waits on before moving anything) and {@code RemoveInventoryItemFromContainerPacket} (the
- * removal itself). {@link ItemTransactionPacketGuardPatch} answers a blocked request with the
- * vanilla Reject and skips {@code processServer}, so the client's action stops cleanly; {@link
- * RemoveInventoryItemFromContainerPacketGuardPatch} drops a blocked removal whole. The offender is
- * told via the {@code AVCS containerBlocked} client command.
+ * <p>A client's take-out starts with an {@code ItemTransactionPacket} request. {@link
+ * ItemTransactionPacketGuardPatch} answers a blocked request with the vanilla Reject and skips
+ * {@code processServer}, so the client's action stops cleanly. The offender is told via the {@code
+ * AVCS containerBlocked} client command. {@code RemoveInventoryItemFromContainerPacket} needs no
+ * guard because vanilla accepts it only from players with {@code Capability.EditItem}.
  *
  * <p>The ladder mirrors the Lua {@code AVCS.canAccessVehicleContainer}: unclaimed vehicles pass,
  * then {@link AvcsClaimPermissions#isPermitted} (admin, owner, faction/safehouse members), then the
@@ -52,21 +50,6 @@ public final class VehicleContainerSecurity {
             Set.of("truckbed", "truckbedopen", "trailertrunk");
 
     private VehicleContainerSecurity() {}
-
-    /**
-     * Returns {@code true} when a {@code RemoveInventoryItemFromContainerPacket} must be dropped.
-     */
-    public static boolean shouldBlockRemove(Object packetObj, Object connectionObj) {
-        try {
-            IsoPlayer player = GameServer.getAnyPlayerFromConnection((UdpConnection) connectionObj);
-            ContainerID containerId = (ContainerID) field(packetObj, "containerId");
-            return block(
-                    player, containerId.getContainer(), "RemoveInventoryItemFromContainerPacket");
-        } catch (Throwable t) {
-            LOGGER.error("[AVCS] vehicle container guard failed; allowing removal", t);
-            return false;
-        }
-    }
 
     /**
      * Returns {@code true} when an {@code ItemTransactionPacket} request names a claimed vehicle

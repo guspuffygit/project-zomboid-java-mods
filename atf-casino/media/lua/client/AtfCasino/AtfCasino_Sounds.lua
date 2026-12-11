@@ -27,7 +27,7 @@ end
 function S.getLevel()
     if S.level == nil then
         local level = DEFAULT_LEVEL
-        local reader = getFileReader(VOLUME_FILE, true)
+        local reader = getModStorage():reader(VOLUME_FILE)
         if reader then
             local line = reader:readLine()
             reader:close()
@@ -77,7 +77,7 @@ function S.setLevel(level)
         return
     end
     S.level = level
-    local writer = getFileWriter(VOLUME_FILE, true, false)
+    local writer = getModStorage():writer(VOLUME_FILE)
     if writer then
         writer:write(tostring(level))
         writer:close()

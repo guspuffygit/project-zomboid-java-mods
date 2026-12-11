@@ -248,13 +248,19 @@ function ISUsersList:doContextMenu(item, x, y)
         end)
         investigation:addOption("Save investigation snapshot", nil, function()
             local file = "admin-investigation-" .. tostring(getTimestamp()) .. ".txt"
-            local writer = getFileWriter(file, true, false)
+            local writer = getModStorage():writer(file)
             if not writer then
                 return T.message("Could not open the report file.")
             end
             writer:write(T.playerReport(item))
             writer:close()
-            T.message("Saved " .. file .. " in this client's Zomboid profile.")
+            T.message(
+                "Saved Zomboid/mod_storage/"
+                    .. string.lower(getCallingModId())
+                    .. "/"
+                    .. file
+                    .. "."
+            )
         end)
         investigation:addOption("Screenshot my game view", nil, function()
             takeScreenshot()
