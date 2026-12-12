@@ -1,6 +1,7 @@
 package com.sentientsimulations.projectzomboid.extralogging.animal;
 
 import com.sentientsimulations.projectzomboid.extralogging.VehicleRemovalContext;
+import io.pzstorm.storm.transfer.StormTransferHandler;
 import zombie.characters.IsoPlayer;
 import zombie.core.raknet.UdpConnection;
 
@@ -86,11 +87,18 @@ public final class AnimalAuditContext {
         s.removeAllCount = frame.removeAllCount;
     }
 
-    /** The scoped actor, else the sender of the client command in scope, else null. */
+    /**
+     * The scoped actor, else the player whose Storm transfer is running, else the sender of the
+     * client command in scope, else null.
+     */
     static Actor actor() {
         Actor actor = state().actor;
         if (actor != null) {
             return actor;
+        }
+        IsoPlayer mover = StormTransferHandler.executingPlayer();
+        if (mover != null) {
+            return Actor.ofPlayer("StormTransfer", mover, false);
         }
         String command = VehicleRemovalContext.command();
         if (command == null) {

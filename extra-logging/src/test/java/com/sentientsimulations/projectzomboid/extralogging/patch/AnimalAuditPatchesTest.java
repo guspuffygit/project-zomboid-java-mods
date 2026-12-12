@@ -78,16 +78,6 @@ class AnimalAuditPatchesTest {
     }
 
     @Test
-    void stormTransferDropAndPlacementAreScoped() throws Exception {
-        byte[] woven = weave(new StormTransferPatch());
-        assertCalls(woven, "executeFloorDrop", "stormTransferEnter");
-        assertCalls(woven, "executeFloorDrop", "scopeExit");
-        assertCalls(woven, "executePlacement", "stormTransferEnter");
-        assertCalls(woven, "executePlacement", "scopeExit");
-        assertEquals(2, countCalls(woven, null, "stormTransferEnter"));
-    }
-
-    @Test
     void animalUpdatePacketParseIsAdminScoped() throws Exception {
         byte[] woven = weave(new AnimalUpdatePacketPatch());
         assertCalls(woven, "parse", "adminPacketEnter");

@@ -8,7 +8,6 @@ import com.sentientsimulations.projectzomboid.extralogging.ExtraLoggerFactory;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Actor;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.Frame;
 import com.sentientsimulations.projectzomboid.extralogging.animal.AnimalAuditContext.State;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import se.krka.kahlua.vm.KahluaTable;
@@ -83,33 +82,6 @@ public final class AnimalAudit {
         Object player = connectionPlayer instanceof Player p ? p.getPlayer() : null;
         return AnimalAuditContext.enter(Actor.ofPlayer("ItemTransaction", player, false));
     }
-
-    /** {@code pending} is one of {@code StormTransferHandler}'s private records. */
-    public static Object stormTransferEnter(String source, Object pending) {
-        Object player = null;
-        try {
-            if (pending != null) {
-                player = PENDING_PLAYER.get(pending.getClass()).invoke(pending);
-            }
-        } catch (Throwable t) {
-            LOGGER.error("animal-audit: stormTransferEnter failed", t);
-        }
-        return AnimalAuditContext.enter(Actor.ofPlayer(source, player, false));
-    }
-
-    private static final ClassValue<Method> PENDING_PLAYER =
-            new ClassValue<>() {
-                @Override
-                protected Method computeValue(Class<?> type) {
-                    try {
-                        Method accessor = type.getDeclaredMethod("player");
-                        accessor.setAccessible(true);
-                        return accessor;
-                    } catch (NoSuchMethodException e) {
-                        throw new IllegalStateException(type.getName() + " has no player()", e);
-                    }
-                }
-            };
 
     public static Object adminPacketEnter(Object connection) {
         return AnimalAuditContext.enter(
