@@ -59,6 +59,29 @@
 --         r = 0.3, g = 0.9, b = 1.0, radius = 4,
 --     })
 --
+-- excludeSprites (optional, works with any matcher above): sprite names in this
+-- list are skipped even if the matcher would otherwise accept them. Lets a
+-- broad prefix config carve out a hole for a second config with a different
+-- color at the same square (colors would otherwise add).
+--     UnpoweredGlow.register({
+--         name = "shops_default",
+--         spritePrefix = "shop_pack_",
+--         excludeSprites = { "shop_pack_28", "shop_pack_29" },
+--         r = 1.0, g = 0.75, b = 0.35, radius = 3,
+--     })
+--
+-- colorAt (optional): per-square color override. Called with (x, y, z) when a
+-- square is lit; returning r, g, b uses that color for the light, returning nil
+-- falls back to the config's r/g/b. Lights are baked at add time, so after the
+-- data behind colorAt changes call UnpoweredGlow.relight(name) to drop and
+-- re-add the config's tracked lights with fresh colors.
+--     UnpoweredGlow.register({
+--         name = "shops_default",
+--         spritePrefix = "shop_pack_",
+--         colorAt = function(x, y, z) return ShopColors.at(x, y, z) end,
+--         r = 1.0, g = 0.75, b = 0.35, radius = 3,
+--     })
+--
 
 UnpoweredGlow = UnpoweredGlow or {}
 
@@ -152,31 +175,36 @@ local function spriteNameOf(obj)
     return sprite:getName()
 end
 
--- Returns an array of every config matching `name`, or nil. Allocates only on
--- a hit; misses (the overwhelming majority of streamed sprites) cost one hash
--- lookup plus one prefix compare per distinct prefix.
+-- Returns an array of every config matching `name`, or nil. Runs once per
+-- distinct sprite name; matchConfigsFor serves repeats from matchCache.
 local function computeMatchConfigsFor(name)
     local matched = nil
     local exact = exactIndex[name]
     if exact ~= nil then
-        matched = {}
         for i = 1, #exact do
-            matched[#matched + 1] = exact[i]
+            local cfg = exact[i]
+            if cfg.excludeSprites == nil or not cfg.excludeSprites[name] then
+                matched = matched or {}
+                matched[#matched + 1] = cfg
+            end
         end
     end
     for i = 1, #prefixGroups do
         local group = prefixGroups[i]
         if string.sub(name, 1, group.len) == group.prefix then
-            matched = matched or {}
             local groupConfigs = group.configs
             for j = 1, #groupConfigs do
-                matched[#matched + 1] = groupConfigs[j]
+                local cfg = groupConfigs[j]
+                if cfg.excludeSprites == nil or not cfg.excludeSprites[name] then
+                    matched = matched or {}
+                    matched[#matched + 1] = cfg
+                end
             end
         end
     end
     for i = 1, #funcConfigs do
         local cfg = funcConfigs[i]
-        if cfg.match(name) then
+        if cfg.match(name) and (cfg.excludeSprites == nil or not cfg.excludeSprites[name]) then
             matched = matched or {}
             matched[#matched + 1] = cfg
         end
@@ -184,6 +212,7 @@ local function computeMatchConfigsFor(name)
     return matched
 end
 
+-- The returned array is shared across calls, so callers must not mutate it.
 local function matchConfigsFor(name)
     if name == nil then
         return nil
@@ -205,6 +234,9 @@ local function configMatchesName(cfg, name)
     if name == nil then
         return false
     end
+    if cfg.excludeSprites ~= nil and cfg.excludeSprites[name] then
+        return false
+    end
     if cfg.sprites ~= nil then
         for i = 1, #cfg.sprites do
             if cfg.sprites[i] == name then
@@ -220,8 +252,8 @@ local function configMatchesName(cfg, name)
 end
 
 local function squareHasMatch(square, cfg)
-    -- IsoGridSquare:getObjects() returns PZArrayList; indexed get(i) is the
-    -- only safe traversal (iterator()/listIterator() throw).
+    -- IsoGridSquare:getObjects() returns a java List (a PZArrayList before 42.22, whose
+    -- iterator()/listIterator() threw); indexed get(i) works on both.
     local objects = square:getObjects()
     if objects == nil then
         return false
@@ -256,7 +288,14 @@ local function lightSquare(cfg, x, y, z)
         end
         cfg.lights[k] = nil
     end
-    cfg.lights[k] = cell:addLamppost(x, y, z, cfg.r, cfg.g, cfg.b, cfg.radius)
+    local r, g, b = cfg.r, cfg.g, cfg.b
+    if cfg.colorAt ~= nil then
+        local orr, org, orb = cfg.colorAt(x, y, z)
+        if orr ~= nil then
+            r, g, b = orr, org, orb
+        end
+    end
+    cfg.lights[k] = cell:addLamppost(x, y, z, r, g, b, cfg.radius)
 end
 
 local function unlightSquare(cfg, x, y, z)
@@ -419,6 +458,25 @@ local function validateMatcher(config)
     )
 end
 
+local function buildExcludeSet(list)
+    if list == nil then
+        return nil
+    end
+    assert(
+        type(list) == "table" and #list > 0,
+        "UnpoweredGlow.register: 'excludeSprites' must be a non-empty array of sprite names"
+    )
+    local set = {}
+    for i = 1, #list do
+        assert(
+            type(list[i]) == "string",
+            "UnpoweredGlow.register: 'excludeSprites' entries must be strings"
+        )
+        set[list[i]] = true
+    end
+    return set
+end
+
 -- Drops every IsoLightSource we tracked for `oldEntry` from the cell and
 -- returns the (x,y,z) tuples they sat at, so the caller can decide what to
 -- light there with a replacement config.
@@ -469,11 +527,17 @@ function UnpoweredGlow.register(config)
         "UnpoweredGlow.register: provide 'name' (string) or 'spritePrefix' (string) so"
             .. " reload-replace can identify this registration"
     )
+    assert(
+        config.colorAt == nil or type(config.colorAt) == "function",
+        "UnpoweredGlow.register: 'colorAt' must be a function"
+    )
     local entry = {
         name = name,
         sprites = config.sprites,
         spritePrefix = config.spritePrefix,
         match = config.match,
+        excludeSprites = buildExcludeSet(config.excludeSprites),
+        colorAt = config.colorAt,
         r = config.r or 1.0,
         g = config.g or 1.0,
         b = config.b or 1.0,
@@ -506,6 +570,31 @@ function UnpoweredGlow.register(config)
     rebuildMatchIndex()
     installHooks()
     return entry
+end
+
+---Drops and re-adds every light the named config currently tracks so colorAt
+---overrides re-resolve. Squares whose chunk streamed out since lighting are
+---skipped — LoadGridsquare re-lights them with fresh colors on stream-in.
+function UnpoweredGlow.relight(name)
+    local cell = getCell()
+    if cell == nil then
+        return
+    end
+    for i = 1, #configs do
+        local cfg = configs[i]
+        if cfg.name == name then
+            local positions = dropLightsAndCollectPositions(cfg, cell)
+            cfg.lights = {}
+            for j = 1, #positions do
+                local pos = positions[j]
+                local square = cell:getGridSquare(pos[1], pos[2], pos[3])
+                if square ~= nil and squareHasMatch(square, cfg) then
+                    lightSquare(cfg, pos[1], pos[2], pos[3])
+                end
+            end
+            return
+        end
+    end
 end
 
 return UnpoweredGlow
