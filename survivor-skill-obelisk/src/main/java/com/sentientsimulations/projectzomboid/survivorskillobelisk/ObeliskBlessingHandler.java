@@ -162,8 +162,7 @@ public final class ObeliskBlessingHandler {
 
     /** The save the server runs; the scope of its blessing rows. */
     static String world() {
-        String world = Core.gameSaveWorld;
-        return world == null ? "" : world;
+        return Core.gameSaveWorld();
     }
 
     @SubscribeEvent

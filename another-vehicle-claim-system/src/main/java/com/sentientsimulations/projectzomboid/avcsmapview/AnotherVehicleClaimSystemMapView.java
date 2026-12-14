@@ -48,7 +48,6 @@ public class AnotherVehicleClaimSystemMapView implements ZomboidMod {
                 new BaseVehicleDamageGuardPatch(),
                 new VehicleEnterPacketGuardPatch(),
                 new VehicleSwitchSeatPacketGuardPatch(),
-                new ItemTransactionPacketGuardPatch(),
-                new RemoveInventoryItemFromContainerPacketGuardPatch());
+                new ItemTransactionPacketGuardPatch());
     }
 }

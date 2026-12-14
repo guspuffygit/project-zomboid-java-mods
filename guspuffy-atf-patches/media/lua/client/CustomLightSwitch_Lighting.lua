@@ -857,12 +857,12 @@ local function update()
                             -- next toggle of that sibling acts on its stale server state (needs two clicks).
                             local sq = sibling.object:getSquare()
                             if isClient() and sq then
-                                sendClientCommand(
-                                    getPlayer(),
-                                    "CustomLightSwitch",
-                                    "setState",
-                                    { x = sq:getX(), y = sq:getY(), z = sq:getZ(), active = current }
-                                )
+                                sendClientCommand(getPlayer(), "CustomLightSwitch", "setState", {
+                                    x = sq:getX(),
+                                    y = sq:getY(),
+                                    z = sq:getZ(),
+                                    active = current,
+                                })
                             end
                         end
                     end

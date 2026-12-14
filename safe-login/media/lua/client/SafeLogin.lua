@@ -9,9 +9,10 @@ Events.OnCreatePlayer.Add(function(playerIndex, player)
         return
     end
 
-    player:setGodMod(false, true)
-    player:setInvisible(false, true)
-    player:setGhostMode(false, true)
+    player:setGodMod(false)
+    player:setInvisible(false)
+    player:setExtraInfoFlag(CheatType.GOD_MODE, false)
+    player:setExtraInfoFlag(CheatType.INVISIBLE, false)
 
     -- Recalculate maxWeightDelta from current traits (mirrors IsoPlayer constructor logic)
     local traits = player:getCharacterTraits()

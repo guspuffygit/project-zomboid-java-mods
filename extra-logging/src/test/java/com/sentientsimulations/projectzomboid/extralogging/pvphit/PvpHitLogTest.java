@@ -100,6 +100,6 @@ class PvpHitLogTest {
 
     private static CombatManager.HitData hitData(
             boolean ignoreDamage, byte hitHead, boolean hitLegs) {
-        return new CombatManager.HitData(hitHead, hitLegs, ignoreDamage, false, true);
+        return new CombatManager.HitData(hitHead, hitLegs, ignoreDamage, false, true, false);
     }
 }

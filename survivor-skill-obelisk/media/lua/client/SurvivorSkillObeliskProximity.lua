@@ -85,8 +85,9 @@ end
 
 -- Observer and every rank above it can toggle their own invisibility; user
 -- and priority cannot, so the capability marks staff without naming roles.
--- Roles reach other clients through ExtraInfoPacket, as does the invisible
--- flag, so both are readable on remote players.
+-- Roles reach other clients through PlayerRolePacket and the invisible flag
+-- through CheatsPacket and ExtraInfoPacket, so both are readable on remote
+-- players.
 local function isStaff(p)
     if p:isInvisible() then
         return true
