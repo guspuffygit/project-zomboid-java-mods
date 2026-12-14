@@ -26,6 +26,6 @@ All knobs live under the [b]Stop Zombie Safehouse Spawns[/b] sandbox page:
 
 [hr][/hr]
 
-Tested and compatible with 42.21.0'''
+Tested and compatible with 42.23.0'''
 	modVersion = '1.1.0'
 }

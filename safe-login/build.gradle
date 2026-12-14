@@ -15,7 +15,7 @@ modInfo {
 
 If the player moves before the timer expires, protection is cancelled immediately.
 
-Tested and compatible with 42.21.0'''
+Tested and compatible with 42.23.0'''
 }
 
 uploadWorkshop.enabled = false

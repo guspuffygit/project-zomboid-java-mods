@@ -14,6 +14,6 @@ Requires:
 - Jumpscare Ban by Gus Puffy (workshop id 3715980159)
 - After The Fall: Economy (workshop id 3717669793)
 
-Tested and compatible with 42.21.0'''
+Tested and compatible with 42.23.0'''
 	modVersion = '0.1.0'
 }
